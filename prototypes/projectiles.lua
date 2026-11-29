@@ -2,9 +2,9 @@ local utils = require("libs/utils")
 
 --#region startup settings
 
----@type table<string, projectile_archetype> | table
-local archetypes_map = data.raw["mod-data"]["beshineis_tracers--mod_data-projectile_archetypes_overrides"].data
-local default_projectile_prototype = data.raw["mod-data"]["beshineis_tracers--mod_data-tracer_template"].data
+---@type table<string, ProjectileArchetype> | table
+local archetypes_map = data.raw["mod-data"]["beshineis_missy_tracers--mod_data-ProjectileArchetypes_overrides"].data
+local default_projectile_prototype = data.raw["mod-data"]["beshineis_missy_tracers--mod_data-tracer_template"].data
 --#endregion
 
 --#region lookups
@@ -34,7 +34,7 @@ local direct_action_additional_delivery = {
 
 -- also aplies damage from archetype, if none is present on projectile itself
 ---@param tracer_prototype ProjectilePrototype
----@param archetype projectile_archetype
+---@param archetype ProjectileArchetype
 local function apply_cosmetic_effects(tracer_prototype, archetype)
 	-- TODO: remove offsets from original cosmetic effects
 	-- TODO: replace/append custom effects if needed
@@ -114,7 +114,7 @@ local function apply_cosmetic_effects(tracer_prototype, archetype)
 end
 
 ---@param ammo_prototype_name string
----@return projectile_archetype
+---@return ProjectileArchetype
 local function match_archetype(ammo_prototype_name)
 	for _, archetype in pairs(archetypes_map) do
 		for _, str in ipairs(archetype.matching_strings) do
@@ -128,7 +128,7 @@ end
 
 ---@param ammo_prototype_name string
 ---@param ammo_types table<AmmoSourceType, AmmoType>
----@param archetype projectile_archetype
+---@param archetype ProjectileArchetype
 ---@param registered_tracers table
 local function populate_tracers_per_ammo_type(ammo_prototype_name, ammo_types, archetype, registered_tracers)
 	for source_type, ammo_type in pairs(ammo_types) do
@@ -278,8 +278,8 @@ local function populate_tracer_prototypes()
 		data:extend({
 			{
 				type = "mod-data",
-				name = "beshineis_tracers--mod_data-tracers",
-				data_type = "beshineis_tracers.tracers",
+				name = "beshineis_missy_tracers--mod_data-tracers",
+				data_type = "beshineis_missy_tracers.tracers",
 				data = registered_tracers
 			}
 		})

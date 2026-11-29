@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 1.1.0
+Date: ????
+  Changes:
+    - Compatibility: changed exposed data to be in-line with internal mod name (beshineis_tracers -> beshineis_missy_tracers)
+    - Added naive redrawings for plutonium, tungsten and promethium ammo
+    - Migrated on cached pipeline to reduce time per shot (was up to 0.5ms per shooting entity!)
+    -
+
+---------------------------------------------------------------------------------------------------
 Version: 1.0.7
 Date: 2026-11-24
   Changes:

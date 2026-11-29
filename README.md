@@ -28,7 +28,7 @@ Generates a unique projectile for each existing ammo type. Target effects from t
     name = "explosion-hit"
 }
 ```
-Sets ammo type target_effect as "script" with custom event id `"beshineis_tracers_spawn_bullet_projectile_event"`.
+Sets ammo type target_effect as "script" with custom event id `"beshineis_missy_tracers_spawn_bullet_projectile_event_<source_type>"`. Where `source_type` is one of `"turret"`, `"player"`, `"vehicle"` (`"default"` gets dispatched to one of them, `"beshineis_missy_tracers_spawn_bullet_projectile_event"` is used for `"default"`)
 On shot, the script calculates deviation values, selects target entity (if required), extracts full range (`gun/turret range * quality range modifier * ammo range modifier`), extracts ammo damage bonus (only quality default multiplier for now), deduces target position, picks projectile prototype for that ammo, and spawns a new projectile.
 
 ## [Redacted]
@@ -59,20 +59,20 @@ During the data stage `data.lua` mod exposes structs that can be overridden or e
 This lets other mods opt out or customise entity settings. Since some logic is stored in ammo prototypes - it is impossible to opt out entirely, but it is possible to remove deviation.
 
 
-### projectile_archetype
+### ProjectileArchetype
 Contains settings used for projectile generation.
 
 ```lua
 {
     type = "mod-data",
-    name = "beshineis_tracers--mod_data-projectile_archetypes_overrides",
-    data_type = "beshineis_tracers.tracer-settings",
-    data = table<string, projectile_archetype>
+    name = "beshineis_missy_tracers--mod_data-ProjectileArchetypes_overrides",
+    data_type = "beshineis_missy_tracers.tracer-settings",
+    data = table<string, ProjectileArchetype>
 }
 ```
 
 ```lua
----@class projectile_archetype
+---@class ProjectileArchetype
 ---@field matching_strings table<string>
 ---@field reference_damage double
 ---@field piercing_damage double?
@@ -80,7 +80,7 @@ Contains settings used for projectile generation.
 ---@field animation_filename string
 ---@field tinted_animation_filename string?
 ---@field light LightDefinition
-local projectile_archetype={
+local ProjectileArchetype={
 }
 ```
 ### default_projectile_prototype
@@ -102,7 +102,7 @@ local default_projectile_prototype = {
     },
     direction_only = true,
     piercing_damage = 0, -- will be set from archetype (if present) or generated for 'piercing' ammo
-    acceleration = tonumber(settings.startup["beshineis_tracers--acceleration"].value) or 0,
+    acceleration = tonumber(settings.startup["beshineis_missy_tracers--acceleration"].value) or 0,
     animation = {
         filename = "__beshineis_missy_tracers__/graphics/railgun-beam-yv.png", -- to be replaced from archetype
         priority = "extra-high",
@@ -124,8 +124,8 @@ local default_projectile_prototype = {
 ```lua
 {
     type = "mod-data",
-    name = "beshineis_tracers--mod_data-tracer_template",
-    data_type = "beshineis_tracers.tracer-template",
+    name = "beshineis_missy_tracers--mod_data-tracer_template",
+    data_type = "beshineis_missy_tracers.tracer-template",
     data = default_projectile_prototype
 }
 ```
@@ -143,8 +143,8 @@ entity_deviation_coef_map[".*sniper.*"] = 0.01
 ```lua
 {
     type = "mod-data",
-    name = "beshineis_tracers--mod_data-entity_deviation_override_map",
-    data_type = "beshineis_tracers.entity_deviation_override",
+    name = "beshineis_missy_tracers--mod_data-entity_deviation_override_map",
+    data_type = "beshineis_missy_tracers.entity_deviation_override",
     data = entity_deviation_coef_map
 }
 ```
@@ -164,8 +164,8 @@ I'm not happy with the data structure, so it is subject to change and won't be d
 ```lua
 {
     type = "mod-data",
-    name = "beshineis_tracers--mod_data-entity_configuration_overrides",
-    data_type = "beshineis_tracers.entity_configuration",
+    name = "beshineis_missy_tracers--mod_data-entity_configuration_overrides",
+    data_type = "beshineis_missy_tracers.entity_configuration",
     data = { default = default_entity_configuration }
 }
 ```

@@ -96,7 +96,7 @@ local function prepare_brackets ()
 		collectRanges(name, prototype, collectedRanges)
 	end
 
-	local absolute_minimal_range = settings.startup["beshineis_tracers--minimal_bullet_range"].value
+	local absolute_minimal_range = settings.startup["beshineis_missy_tracers--minimal_bullet_range"].value
 
 	-- sort, long range - last
 	-- stupid WA, since lua can't sort table when string is key...
@@ -135,10 +135,10 @@ local function prepare_brackets ()
 		end
 	end
 
-	local target_brackets_count = settings.startup["beshineis_tracers--brackets_count"].value
+	local target_brackets_count = settings.startup["beshineis_missy_tracers--brackets_count"].value
 
 	if target_brackets_count < 4 then
-		error("beshineis_tracers--brackets_count, should be at least 4 to make sense")
+		error("beshineis_missy_tracers--brackets_count, should be at least 4 to make sense")
 	end
 
 	while target_brackets_count < brackets_count do
@@ -167,7 +167,7 @@ local function prepare_brackets ()
 	end
 
 	-- TODO:
-	-- apply overrides from "beshineis_tracers--special_entity_deviation_coef"
+	-- apply overrides from "beshineis_missy_tracers--special_entity_deviation_coef"
 
 
 	for i = 1, brackets_count do
@@ -185,11 +185,11 @@ prepare_brackets()
 
 --#region startup settings
 --- @type "directional"|"entity_leading"|"entity"|"vanilla"
-local player_targeting = tostring(settings.startup["beshineis_tracers--player_targeting"].value) or "directional"
+local player_targeting = tostring(settings.startup["beshineis_missy_tracers--player_targeting"].value) or "directional"
 ---@type "unified"|"projectile_spawner"|"hidden_turret"
-local mode_of_operation = tostring(settings.startup["beshineis_tracers--mode_of_operation"].value) or "projectile_spawner"
+local mode_of_operation = tostring(settings.startup["beshineis_missy_tracers--mode_of_operation"].value) or "projectile_spawner"
 
-local entity_configurations = data.raw["mod-data"]["beshineis_tracers--mod_data-entity_configuration_overrides"].data
+local entity_configurations = data.raw["mod-data"]["beshineis_missy_tracers--mod_data-entity_configuration_overrides"].data
 --#endregion
 
 --#region lookups
@@ -230,8 +230,8 @@ do
 		table.insert(entity.resistances, {type = "physical", decrease = flat, percent = percent})
 	end
 
-	local resistance_tree_flat = settings.startup["beshineis_tracers--resistance_tree_flat"].value or -1
-	local resistance_tree_percent = settings.startup["beshineis_tracers--resistance_tree_percent"].value or -1
+	local resistance_tree_flat = settings.startup["beshineis_missy_tracers--resistance_tree_flat"].value or -1
+	local resistance_tree_percent = settings.startup["beshineis_missy_tracers--resistance_tree_percent"].value or -1
 
 	if resistance_tree_flat >= 0 or resistance_tree_percent >= 0 then
 		for _, tree in pairs(data.raw["tree"]) do
@@ -239,12 +239,12 @@ do
 		end
 	end
 
-	local resistance_rock_flat = settings.startup["beshineis_tracers--resistance_rock_flat"].value or -1
-	local resistance_rock_percent = settings.startup["beshineis_tracers--resistance_rock_percent"].value or -1
+	local resistance_rock_flat = settings.startup["beshineis_missy_tracers--resistance_rock_flat"].value or -1
+	local resistance_rock_percent = settings.startup["beshineis_missy_tracers--resistance_rock_percent"].value or -1
 	local check_rocks = resistance_rock_flat >= 0 or resistance_rock_percent >= 0
 
-	local resistance_stompershell_flat = settings.startup["beshineis_tracers--resistance_stompershell_flat"].value or -1
-	local resistance_stompershell_percent = settings.startup["beshineis_tracers--resistance_stompershell_percent"].value or -1
+	local resistance_stompershell_flat = settings.startup["beshineis_missy_tracers--resistance_stompershell_flat"].value or -1
+	local resistance_stompershell_percent = settings.startup["beshineis_missy_tracers--resistance_stompershell_percent"].value or -1
 	local check_stomper_shells = resistance_stompershell_flat >= 0 or resistance_stompershell_percent >= 0
 
 	if check_rocks or check_stomper_shells then
@@ -261,8 +261,8 @@ end
 
 --#region adjust deviation overrides for special entities, not applicable for "unified"
 if mode_of_operation ~= "unified" then
-	local entity_deviation_coef_map = data.raw["mod-data"]["beshineis_tracers--mod_data-entity_deviation_override_map"].data
-	local default_entity_configuration = entity_configurations["default"] or error("Missing beshineis_tracers--mod_data-entity_deviation_override_map[\"default\"]. Some rude mod may have removed it.")
+	local entity_deviation_coef_map = data.raw["mod-data"]["beshineis_missy_tracers--mod_data-entity_deviation_override_map"].data
+	local default_entity_configuration = entity_configurations["default"] or error("Missing beshineis_missy_tracers--mod_data-entity_deviation_override_map[\"default\"]. Some rude mod may have removed it.")
 
 	---@param name string
 	---@param coefficient double
@@ -298,7 +298,7 @@ if mode_of_operation ~= "unified" then
 						goto next_prototype
 					end
 
-					if name:match(entity_name_pattern) then
+					if string.find(name, entity_name_pattern, 1) then
 						any_found = true
 
 						apply_configuration(name, coefficient)
@@ -307,9 +307,9 @@ if mode_of_operation ~= "unified" then
 					::next_prototype::
 				end
 			end
-			if not any_found then
-				log(string.format("No entity prototypes satisfy pattern \"%s\". Please check setting \"special_entity_deviation_coef\"", entity_name_pattern))
-			end
+		end
+		if not any_found then
+			utils.record_error(string.format("No entity prototypes satisfy pattern \"%s\". Please check setting \"special_entity_deviation_coef\"", entity_name_pattern))
 		end
 	end
 end
@@ -372,8 +372,8 @@ do
 		end
 
 		-- apply configurations
-		if configuration.projectile_override then
-			log("Applying barrel configuration override for entity \"" .. name .. "\" (".. entity.type .. ")")
+		if configuration.projectile_override and table_size(configuration.projectile_override) then
+			log("Applying attack parameters configuration override for entity \"" .. name .. "\" (".. entity.type .. ")")
 			for key, value in pairs(configuration.projectile_override) do
 				-- override all configured non nil properties
 				if value then
@@ -382,8 +382,8 @@ do
 			end
 		end
 
-		if configuration.shell_particle_override and entity_attack_parameters.shell_particle then
-			log("Applying barrel configuration override for entity \"" .. name .. "\" (".. entity.type .. ")")
+		if configuration.shell_particle_override and table_size(configuration.shell_particle_override) and entity_attack_parameters.shell_particle then
+			log("Applying shell particle configuration override for entity \"" .. name .. "\" (".. entity.type .. ")")
 			local shell_particle = entity_attack_parameters.shell_particle
 			for key, value in pairs(configuration.shell_particle_override) do
 				-- override all configured non nil properties
@@ -426,15 +426,24 @@ local function modify_ammo_per_ammo_type(ammo_type, ammo_name)
 				{
 					type = "projectile",
 					projectile = tracer,
-					starting_speed = settings.startup["beshineis_tracers--speed"].value,
-					starting_speed_deviation = settings.startup["beshineis_tracers--speed_deviation"].value,
-					angle_deviation = math.rad(tonumber(settings.startup["beshineis_tracers--angle_deviation"].value) or 0),
-					range_deviation = settings.startup["beshineis_tracers--range_deviation"].value,
-					max_range = settings.startup["beshineis_tracers--minimal_bullet_range"].value, -- Overrides max range for all bullets
+					starting_speed = settings.startup["beshineis_missy_tracers--speed"].value,
+					starting_speed_deviation = settings.startup["beshineis_missy_tracers--speed_deviation"].value,
+					angle_deviation = math.rad(tonumber(settings.startup["beshineis_missy_tracers--angle_deviation"].value) or 0),
+					range_deviation = settings.startup["beshineis_missy_tracers--range_deviation"].value,
+					max_range = settings.startup["beshineis_missy_tracers--minimal_bullet_range"].value, -- Overrides max range for all bullets
 				},
 			}
 		}
 	elseif mode_of_operation == "projectile_spawner" then
+		local event_name = "beshineis_missy_tracers_spawn_bullet_projectile_event"
+		if ammo_type.source_type == "player" then
+			event_name = "beshineis_missy_tracers_spawn_bullet_projectile_event_player"
+		elseif ammo_type.source_type == "turret" then
+			event_name = "beshineis_missy_tracers_spawn_bullet_projectile_event_turret"
+		elseif ammo_type.source_type == "vehicle" then
+			event_name = "beshineis_missy_tracers_spawn_bullet_projectile_event_vehicle"
+		end
+
 		projectile_actions = {
 			{
 				type = "direct",
@@ -444,8 +453,8 @@ local function modify_ammo_per_ammo_type(ammo_type, ammo_name)
 					source_effects = {
 						{
 							type = "script",
-							effect_id = "beshineis_tracers--spawn-bullet-projectile",
-							custom_event = "beshineis_tracers_spawn_bullet_projectile_event"
+							effect_id = "beshineis_missy_tracers--spawn-bullet-projectile",
+							custom_event = event_name
 						}
 					}
 				},
@@ -495,6 +504,8 @@ local function modify_ammo_per_ammo_type(ammo_type, ammo_name)
 	ammo_type.action = projectile_actions
 end
 
+
+-- TODO: rewrite, horrible scalability
 ---@param ammo AmmoItemPrototype
 local function modify_ammo(ammo)
 	if not ammo then
@@ -506,8 +517,8 @@ local function modify_ammo(ammo)
 	end
 
 	-- scale ammo per magazine, so it will be additive to other mods
-	if settings.startup["beshineis_tracers--magazine_size_modifier"].value ~=1 then
-		ammo.magazine_size = ammo.magazine_size * settings.startup["beshineis_tracers--magazine_size_modifier"].value
+	if settings.startup["beshineis_missy_tracers--magazine_size_modifier"].value ~=1 then
+		ammo.magazine_size = ammo.magazine_size * settings.startup["beshineis_missy_tracers--magazine_size_modifier"].value
 	end
 
 	if not ammo.ammo_type then
@@ -515,77 +526,161 @@ local function modify_ammo(ammo)
 	end
 
 	local player_ammo_types = {}
+	local vehicle_ammo_types = {}
+	local turret_ammo_types = {}
 	local default_ammo_types = {}
 	local created_ammo_types = {}
 	if ammo.ammo_type[1] then
 		local found_player_ammo_type = false
+		local found_vehicle_ammo_type = false
+		local found_turret_ammo_type = false
 		local last_default_ammo_type_copy = nil
 		for _, ammo_type in ipairs(ammo.ammo_type) do
-			if ammo_type.source_type == "player" then
+			if ammo_type.source_type == "turret" then
+				found_turret_ammo_type = true
+				turret_ammo_types[#turret_ammo_types + 1] = ammo_type
+			elseif ammo_type.source_type == "player" then
 				found_player_ammo_type = true
 				player_ammo_types[#player_ammo_types + 1] = ammo_type
 				if player_targeting == "vanilla" then
 					-- do not modify vanilla targeting
 					goto next_ammo_type
 				end
-			end
-			if ammo_type.source_type == "default" then
+			elseif ammo_type.source_type == "vehicle" then
+				found_vehicle_ammo_type = true
+				vehicle_ammo_types[#vehicle_ammo_types + 1] = ammo_type
+				if player_targeting == "vanilla" then
+					-- do not modify vanilla targeting
+					goto next_ammo_type
+				end
+			else--[[if ammo_type.source_type == "default" then]]--
 				default_ammo_types[#default_ammo_types + 1] = ammo_type
 				last_default_ammo_type_copy = table.deepcopy(ammo_type)
 			end
+
 			modify_ammo_per_ammo_type(ammo_type, ammo.name)
 
 			::next_ammo_type::
 		end
 
-		if not found_player_ammo_type and last_default_ammo_type_copy and player_targeting == "vanilla" then
-			local new_player_ammo_type = table.deepcopy(ammo.ammo_type)
-			new_player_ammo_type.source_type = "player"
-			player_ammo_types[#player_ammo_types + 1] = new_player_ammo_type
-			created_ammo_types[#created_ammo_types + 1] = new_player_ammo_type
+		do -- force non default
+			if not found_player_ammo_type and last_default_ammo_type_copy then
+				local new_player_ammo_type = table.deepcopy(ammo.ammo_type)
+				new_player_ammo_type.source_type = "player"
+				player_ammo_types[#player_ammo_types + 1] = new_player_ammo_type
+				created_ammo_types[#created_ammo_types + 1] = new_player_ammo_type
+			end
+
+			if not found_vehicle_ammo_type and last_default_ammo_type_copy then
+				local new_vehicle_ammo_type = table.deepcopy(ammo.ammo_type)
+				new_vehicle_ammo_type.source_type = "player"
+				turret_ammo_types[#turret_ammo_types + 1] = new_vehicle_ammo_type
+				created_ammo_types[#created_ammo_types + 1] = new_vehicle_ammo_type
+			end
+
+			if not found_turret_ammo_type and last_default_ammo_type_copy then
+				local new_turret_ammo_type = table.deepcopy(ammo.ammo_type)
+				new_turret_ammo_type.source_type = "turret"
+				vehicle_ammo_types[#vehicle_ammo_types + 1] = new_turret_ammo_type
+				created_ammo_types[#created_ammo_types + 1] = new_turret_ammo_type
+			end
 		end
-	else
+	else -- single ammo_type
 		if not ammo.ammo_type.source_type then
 			ammo.ammo_type.source_type = "default"
 		end
 
-		if ammo.ammo_type.source_type == "player" then
+		if ammo.ammo_type.source_type == "turret" then
+			turret_ammo_types[#turret_ammo_types + 1] = ammo.ammo_type
+		elseif ammo.ammo_type.source_type == "vehicle" then
+			vehicle_ammo_types[#vehicle_ammo_types + 1] = ammo.ammo_type
+			if player_targeting == "vanilla" then
+				-- do not modify vanilla targeting
+				goto skip_player_targeting_modifications
+			end
+		elseif ammo.ammo_type.source_type == "player" then
 			player_ammo_types[#player_ammo_types + 1] = ammo.ammo_type
 			if player_targeting == "vanilla" then
 				-- do not modify vanilla targeting
 				goto skip_player_targeting_modifications
 			end
-		elseif player_targeting == "vanilla" and ammo.ammo_type.source_type == "default" then
-			local new_player_ammo_type = table.deepcopy(ammo.ammo_type)
-			new_player_ammo_type.source_type = "player"
-			player_ammo_types[#player_ammo_types + 1] = new_player_ammo_type
-			created_ammo_types[#created_ammo_types + 1] = new_player_ammo_type
-		end
-
-		-- "default" source_type is mandatory only if multiple ammo_types are defined, that may not be the case in general
-		if ammo.ammo_type.source_type == "default" then
+		elseif ammo.ammo_type.source_type == "default" then
 			default_ammo_types[#default_ammo_types + 1] = ammo.ammo_type
+			do -- force non default
+				---@type AmmoType
+				local new_turret_ammo_type = table.deepcopy(ammo.ammo_type)
+				new_turret_ammo_type.source_type = "turret"
+				turret_ammo_types[#turret_ammo_types + 1] = new_turret_ammo_type
+				created_ammo_types[#created_ammo_types + 1] = new_turret_ammo_type
+
+				---@type AmmoType
+				local new_player_ammo_type = table.deepcopy(ammo.ammo_type)
+				new_player_ammo_type.source_type = "player"
+				player_ammo_types[#player_ammo_types + 1] = new_player_ammo_type
+				created_ammo_types[#created_ammo_types + 1] = new_player_ammo_type
+
+				---@type AmmoType
+				local new_vehicle_ammo_type = table.deepcopy(ammo.ammo_type)
+				new_vehicle_ammo_type.source_type = "vehicle"
+				vehicle_ammo_types[#vehicle_ammo_types + 1] = new_vehicle_ammo_type
+				created_ammo_types[#created_ammo_types + 1] = new_vehicle_ammo_type
+				if player_targeting == "vanilla" then
+					-- skipping vehicle and player
+					modify_ammo_per_ammo_type(new_turret_ammo_type, ammo.name)
+				else
+					modify_ammo_per_ammo_type(new_turret_ammo_type, ammo.name)
+					modify_ammo_per_ammo_type(new_player_ammo_type, ammo.name)
+					modify_ammo_per_ammo_type(new_vehicle_ammo_type, ammo.name)
+				end
+			end
+			--default will be modified below
 		end
 
+		-- modify default and existing ammo types
 		modify_ammo_per_ammo_type(ammo.ammo_type, ammo.name)
 
 		::skip_player_targeting_modifications::
 	end
 
-	if #player_ammo_types == 0 and #default_ammo_types > 0 then
-		-- clone existing
-		player_ammo_types = table.deepcopy(default_ammo_types)
-		for i = 1, #player_ammo_types do
-			player_ammo_types[i].source_type = "player"
-			created_ammo_types[#created_ammo_types + 1] = player_ammo_types[i]
+	--[[ -- forced non default - should never happen
+	do -- quick fix if all ammo types are default
+		if #player_ammo_types == 0 and #default_ammo_types > 0 then
+			-- clone existing
+			---@type AmmoType[]
+			player_ammo_types = table.deepcopy(default_ammo_types)
+			for i = 1, #player_ammo_types do
+				player_ammo_types[i].source_type = "player"
+				created_ammo_types[#created_ammo_types + 1] = player_ammo_types[i]
+			end
+		end
+
+		if #vehicle_ammo_types == 0 and #default_ammo_types > 0 then
+			-- clone existing
+			---@type AmmoType[]
+			vehicle_ammo_types = table.deepcopy(default_ammo_types)
+			for i = 1, #vehicle_ammo_types do
+				vehicle_ammo_types[i].source_type = "vehicle"
+				created_ammo_types[#created_ammo_types + 1] = vehicle_ammo_types[i]
+			end
+		end
+
+		if #turret_ammo_types == 0 and #default_ammo_types > 0 then
+			-- clone existing
+			---@type AmmoType[]
+			turret_ammo_types = table.deepcopy(default_ammo_types)
+			for i = 1, #turret_ammo_types do
+				turret_ammo_types[i].source_type = "turret"
+				created_ammo_types[#created_ammo_types + 1] = turret_ammo_types[i]
+			end
 		end
 	end
+	]]--
 
 	-- modify existing/created player ammo_types
 	for _, ammo_type in ipairs(player_ammo_types) do
 		if ammo_type.source_type ~= "player" then
 			-- sanity check
-			error("local player_ammo_types variable contains ammo_type with  source_type~=\"player\". Broken mod logic.")
+			error("local player_ammo_types variable contains ammo_type with source_type~=\"player\". Broken mod logic.")
 		end
 
 		-- allow player to shoot in target direction, without explicitly locking on entity
@@ -597,11 +692,31 @@ local function modify_ammo(ammo)
 			--ammo_type.clamp_position = true
 			ammo_type.force_clamp_to_max_range = true
 		end
+	end
 
-		-- same changes for vehicles
-		local vehicle_ammo_type = table.deepcopy(ammo_type)
-		vehicle_ammo_type.source_type = "vehicle"
-		created_ammo_types[#created_ammo_types + 1] = vehicle_ammo_type
+	for _, ammo_type in ipairs(vehicle_ammo_types) do
+		if ammo_type.source_type ~= "vehicle" then
+			-- sanity check
+			error("local vehicle_ammo_types variable contains ammo_type with source_type~=\"vehicle\". Broken mod logic.")
+		end
+
+		-- allow player to shoot in target direction, without explicitly locking on entity
+		if player_targeting == "directional" then
+			ammo_type.target_type = "direction"
+			ammo_type.force_clamp_to_max_range = true
+		elseif player_targeting == "entity_leading" then
+			--ammo_type.target_type = "position" -- breaks prediction
+			--ammo_type.clamp_position = true
+			ammo_type.force_clamp_to_max_range = true
+		end
+	end
+
+	for _, ammo_type in ipairs(turret_ammo_types) do
+		-- no changes required
+		if ammo_type.source_type ~= "turret" then
+			-- sanity check
+			error("local turret_ammo_types variable contains ammo_type with source_type~=\"turret\". Broken mod logic.")
+		end
 	end
 
 	-- append created_ammo_types to ammo
@@ -614,7 +729,6 @@ local function modify_ammo(ammo)
 			ammo.ammo_type[#ammo.ammo_type + 1] = ammo_type
 		end
 	end
-
 end
 
 for _, prototype in pairs(data.raw["ammo"]) do
@@ -622,8 +736,8 @@ for _, prototype in pairs(data.raw["ammo"]) do
 end
 
 local function modify_shotguns_pellets ()
-	---@type table<string, projectile_archetype> | table
-	local archetypes_map = data.raw["mod-data"]["beshineis_tracers--mod_data-projectile_archetypes_overrides"].data
+	---@type table<string, ProjectileArchetype> | table
+	local archetypes_map = data.raw["mod-data"]["beshineis_missy_tracers--mod_data-ProjectileArchetypes_overrides"].data
 
 	local shotgun_scale = 2/3
 	local shotgun_tint = {r=0.5,g=0.5,b=0.5,a=0.5}
@@ -674,8 +788,8 @@ modify_shotguns_pellets()
 --#region apply leading_configuration
 do
 	local leading_configuration = {
-		projectile_speed = tonumber(settings.startup["beshineis_tracers--speed"].value),
-		ticks_ahead = tonumber(settings.startup["beshineis_tracers--prediction_overshoot_ticks"].value)
+		projectile_speed = tonumber(settings.startup["beshineis_missy_tracers--speed"].value),
+		ticks_ahead = tonumber(settings.startup["beshineis_missy_tracers--prediction_overshoot_ticks"].value)
 	}
 
 	if mode_of_operation ~= "projectile_spawner" then

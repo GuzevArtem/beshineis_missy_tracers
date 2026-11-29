@@ -2,7 +2,7 @@ require("prototypes/explosions")
 local utils = require("libs/utils")
 
 do -- projectile configurations
-	local projectile_collision_scale = tonumber(settings.startup["beshineis_tracers--collision_scale"].value) or 1
+	local projectile_collision_scale = tonumber(settings.startup["beshineis_missy_tracers--collision_scale"].value) or 1
 
 	---@type ProjectilePrototype
 	local default_projectile_prototype = {
@@ -19,7 +19,7 @@ do -- projectile configurations
 		},
 		direction_only = true,
 		piercing_damage = 0,
-		acceleration = tonumber(settings.startup["beshineis_tracers--acceleration"].value) or 0,
+		acceleration = tonumber(settings.startup["beshineis_missy_tracers--acceleration"].value) or 0,
 		animation = {
 			filename = "__beshineis_missy_tracers__/graphics/railgun-beam-yv.png",
 			priority = "extra-high",
@@ -38,7 +38,7 @@ do -- projectile configurations
 	}
 
 
-	--- @type table<string, projectile_archetype>
+	--- @type table<string, ProjectileArchetype>
 	local archetypes_map = {}
 	archetypes_map["unknown"] = {
 		matching_strings = { },
@@ -108,8 +108,8 @@ do -- projectile configurations
 	data:extend({
 		{
 			type = "mod-data",
-			name = "beshineis_tracers--mod_data-tracer_template",
-			data_type = "beshineis_tracers.tracer-template",
+			name = "beshineis_missy_tracers--mod_data-tracer_template",
+			data_type = "beshineis_missy_tracers.tracer-template",
 			data = default_projectile_prototype
 		}
 	})
@@ -118,8 +118,8 @@ do -- projectile configurations
 	data:extend({
 		{
 			type = "mod-data",
-			name = "beshineis_tracers--mod_data-projectile_archetypes_overrides",
-			data_type = "beshineis_tracers.tracer-settings",
+			name = "beshineis_missy_tracers--mod_data-ProjectileArchetypes_overrides",
+			data_type = "beshineis_missy_tracers.tracer-settings",
 			data = archetypes_map
 		}
 	})
@@ -157,18 +157,18 @@ do -- entity configurations
 		},
 
 		-- only for runtime
-		projectile_speed = settings.startup["beshineis_tracers--speed"].value or 1.85, -- in tiles per second
-		projectile_speed_deviaton = settings.startup["beshineis_tracers--speed_deviation"].value or 0.15, -- in tiles per second
-		range_deviation = settings.startup["beshineis_tracers--range_deviation"].value or 0.15, -- coefficient
-		angle_deviation = settings.startup["beshineis_tracers--angle_deviation"].value or 3, -- in degrees
+		projectile_speed = settings.startup["beshineis_missy_tracers--speed"].value or 1.85, -- in tiles per second
+		projectile_speed_deviaton = settings.startup["beshineis_missy_tracers--speed_deviation"].value or 0.15, -- in tiles per second
+		range_deviation = settings.startup["beshineis_missy_tracers--range_deviation"].value or 0.15, -- coefficient
+		angle_deviation = settings.startup["beshineis_missy_tracers--angle_deviation"].value or 3, -- in degrees
 	}
 
 	-- expose full preparsed configuration for mods to edit
 	data:extend({
 		{
 			type = "mod-data",
-			name = "beshineis_tracers--mod_data-entity_configuration_overrides",
-			data_type = "beshineis_tracers.entity_configuration",
+			name = "beshineis_missy_tracers--mod_data-entity_configuration_overrides",
+			data_type = "beshineis_missy_tracers.entity_configuration",
 			data = { default = default_entity_configuration }
 		}
 	})
@@ -177,7 +177,7 @@ end
 do -- entity deviation coefficient preparsed (not expected, but may be edited by other mods)
 	local entity_deviation_coef_map = {}
 
-	local entity_deviation_coef_str = settings.startup["beshineis_tracers--special_entity_deviation_coef"].value
+	local entity_deviation_coef_str = settings.startup["beshineis_missy_tracers--special_entity_deviation_coef"].value
 	if entity_deviation_coef_str then
 		for entity_name_pattern, deviation_coefficient in string.gmatch(tostring(entity_deviation_coef_str), "([^:;]+):([%d%.]+)") do
 			local num = tonumber(deviation_coefficient)
@@ -194,17 +194,29 @@ do -- entity deviation coefficient preparsed (not expected, but may be edited by
 	data:extend({
 		{
 			type = "mod-data",
-			name = "beshineis_tracers--mod_data-entity_deviation_override_map",
-			data_type = "beshineis_tracers.entity_deviation_override",
+			name = "beshineis_missy_tracers--mod_data-entity_deviation_override_map",
+			data_type = "beshineis_missy_tracers.entity_deviation_override",
 			data = entity_deviation_coef_map
 		}
 	})
 end
 
--- append custom-event
+-- append custom-events
 data:extend({
 	{
 		type = "custom-event",
-		name = "beshineis_tracers_spawn_bullet_projectile_event"
+		name = "beshineis_missy_tracers_spawn_bullet_projectile_event" -- aka default
+	},
+	{
+		type = "custom-event",
+		name = "beshineis_missy_tracers_spawn_bullet_projectile_event_turret"
+	},
+	{
+		type = "custom-event",
+		name = "beshineis_missy_tracers_spawn_bullet_projectile_event_player"
+	},
+	{
+		type = "custom-event",
+		name = "beshineis_missy_tracers_spawn_bullet_projectile_event_vehicle"
 	}
 })

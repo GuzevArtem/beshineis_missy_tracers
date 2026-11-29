@@ -3,7 +3,7 @@ data:extend({
 	{
 		hidden = true,
 		type = "double-setting",
-		name = "beshineis_tracers--acceleration",
+		name = "beshineis_missy_tracers--acceleration",
 		setting_type = "startup",
 		default_value = 0.0,
 		minimum_value = -0.1,
@@ -14,7 +14,7 @@ data:extend({
 		hidden = true,
 		forced_value = true,
 		type = "double-setting",
-		name = "beshineis_tracers--speed",
+		name = "beshineis_missy_tracers--speed",
 		setting_type = "startup",
 		default_value = 1.85,
 		minimum_value = 0.5,
@@ -24,7 +24,7 @@ data:extend({
 	{
 		hidden = true,
 		type = "double-setting",
-		name = "beshineis_tracers--speed_deviation",
+		name = "beshineis_missy_tracers--speed_deviation",
 		setting_type = "startup",
 		default_value = 0.15,
 		minimum_value = 0.0,
@@ -34,7 +34,7 @@ data:extend({
 	{
 		hidden = true,
 		type = "int-setting",
-		name = "beshineis_tracers--brackets_count",
+		name = "beshineis_missy_tracers--brackets_count",
 		setting_type = "startup",
 		default_value = 10,
 		minimum_value = 4,
@@ -46,36 +46,36 @@ data:extend({
 	{
 		hidden = not feature_flags["quality"],
 		type = "double-setting",
-		name = "beshineis_tracers--deviation_coef_reduction_per_quality_level",
+		name = "beshineis_missy_tracers--deviation_coef_reduction_per_quality_level",
 		setting_type = "startup",
 		default_value = 0.1,
 		minimum_value = 0,
 		maximum_value = 1,
 		order = "s01",
 		localised_description = {
-			"mod-setting-description.beshineis_tracers--deviation_coef_reduction_per_quality_level",
-			{"mod-setting-name.beshineis_tracers--angle_deviation"},
-			{"mod-setting-name.beshineis_tracers--range_deviation"},
-			{"mod-setting-name.beshineis_tracers--mode_of_operation"},
-			{"string-mod-setting.beshineis_tracers--mode_of_operation-unified"}
+			"mod-setting-description.beshineis_missy_tracers--deviation_coef_reduction_per_quality_level",
+			{"mod-setting-name.beshineis_missy_tracers--angle_deviation"},
+			{"mod-setting-name.beshineis_missy_tracers--range_deviation"},
+			{"mod-setting-name.beshineis_missy_tracers--mode_of_operation"},
+			{"string-mod-setting.beshineis_missy_tracers--mode_of_operation-unified"}
 		}
 	},
 	{
 		type = "string-setting",
-		name = "beshineis_tracers--special_entity_deviation_coef",
+		name = "beshineis_missy_tracers--special_entity_deviation_coef",
 		setting_type = "startup",
-		default_value = "*.sniper.*:0.1",
+		default_value = ".*sniper.*:0.1",
 		allow_blank = true,
 		order = "s02",
 		localised_description = {
-			"mod-setting-description.beshineis_tracers--special_entity_deviation_coef",
-			{"mod-setting-name.beshineis_tracers--mode_of_operation"},
-			{"string-mod-setting.beshineis_tracers--mode_of_operation-unified"}
+			"mod-setting-description.beshineis_missy_tracers--special_entity_deviation_coef",
+			{"mod-setting-name.beshineis_missy_tracers--mode_of_operation"},
+			{"string-mod-setting.beshineis_missy_tracers--mode_of_operation-unified"}
 		}
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--angle_deviation",
+		name = "beshineis_missy_tracers--angle_deviation",
 		setting_type = "startup",
 		default_value = 3.0,
 		minimum_value = 0.0,
@@ -84,7 +84,7 @@ data:extend({
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--range_deviation",
+		name = "beshineis_missy_tracers--range_deviation",
 		setting_type = "startup",
 		default_value = 0.15,
 		minimum_value = 0.0,
@@ -93,22 +93,22 @@ data:extend({
 	},
 	{
 		type = "int-setting",
-		name = "beshineis_tracers--minimal_bullet_range",
+		name = "beshineis_missy_tracers--minimal_bullet_range",
 		setting_type = "startup",
 		default_value = 15,
 		minimum_value = 1,
 		maximum_value = 255,
 		order = "s05",
 		localised_description = {
-			"mod-setting-description.beshineis_tracers--minimal_bullet_range",
-			{"mod-setting-name.beshineis_tracers--mode_of_operation"},
-			{"string-mod-setting.beshineis_tracers--mode_of_operation-unified"},
-			{"mod-setting-name.beshineis_tracers--range_deviation"}
+			"mod-setting-description.beshineis_missy_tracers--minimal_bullet_range",
+			{"mod-setting-name.beshineis_missy_tracers--mode_of_operation"},
+			{"string-mod-setting.beshineis_missy_tracers--mode_of_operation-unified"},
+			{"mod-setting-name.beshineis_missy_tracers--range_deviation"}
 		}
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--collision_scale",
+		name = "beshineis_missy_tracers--collision_scale",
 		setting_type = "startup",
 		default_value = 1,
 		minimum_value = 0.01,
@@ -117,7 +117,7 @@ data:extend({
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--tracer_length_scale",
+		name = "beshineis_missy_tracers--tracer_length_scale",
 		setting_type = "startup",
 		default_value = 0.5,
 		minimum_value = 0.1,
@@ -126,7 +126,7 @@ data:extend({
 	},
 	{
 		type = "string-setting",
-		name = "beshineis_tracers--player_targeting",
+		name = "beshineis_missy_tracers--player_targeting",
 		setting_type = "startup",
 		default_value = "directional",
 		allowed_values = {
@@ -137,14 +137,14 @@ data:extend({
 		},
 		order = "s08",
 		localised_description = {
-			"mod-setting-description.beshineis_tracers--player_targeting",
-			{"mod-setting-name.beshineis_tracers--mode_of_operation"},
-			{"string-mod-setting.beshineis_tracers--mode_of_operation-unified"}
+			"mod-setting-description.beshineis_missy_tracers--player_targeting",
+			{"mod-setting-name.beshineis_missy_tracers--mode_of_operation"},
+			{"string-mod-setting.beshineis_missy_tracers--mode_of_operation-unified"}
 		}
 	},
 	{
 		type = "int-setting",
-		name = "beshineis_tracers--prediction_overshoot_ticks",
+		name = "beshineis_missy_tracers--prediction_overshoot_ticks",
 		setting_type = "startup",
 		default_value = 0,
 		minimum_value = -1000,
@@ -153,7 +153,7 @@ data:extend({
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--magazine_size_modifier",
+		name = "beshineis_missy_tracers--magazine_size_modifier",
 		setting_type = "startup",
 		default_value = 1.75,
 		minimum_value = 0.0,
@@ -162,7 +162,7 @@ data:extend({
 	},
 	{
 		type = "string-setting",
-		name = "beshineis_tracers--mode_of_operation",
+		name = "beshineis_missy_tracers--mode_of_operation",
 		setting_type = "startup",
 		default_value = "projectile_spawner",
 		allowed_values = {
@@ -174,32 +174,32 @@ data:extend({
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--directional_snapping_radius",
+		name = "beshineis_missy_tracers--directional_snapping_radius",
 		setting_type = "startup",
 		default_value = 5,
 		minimum_value = 0,
 		maximum_value = 100,
 		order = "s12",
 		localised_description = {
-			"mod-setting-description.beshineis_tracers--directional_snapping_radius",
-			{"mod-setting-name.beshineis_tracers--mode_of_operation"},
-			{"string-mod-setting.beshineis_tracers--mode_of_operation-unified"},
-			{"mod-setting-name.beshineis_tracers--player_targeting"},
-			{"string-mod-setting.beshineis_tracers--player_targeting-directional"}
+			"mod-setting-description.beshineis_missy_tracers--directional_snapping_radius",
+			{"mod-setting-name.beshineis_missy_tracers--mode_of_operation"},
+			{"string-mod-setting.beshineis_missy_tracers--mode_of_operation-unified"},
+			{"mod-setting-name.beshineis_missy_tracers--player_targeting"},
+			{"string-mod-setting.beshineis_missy_tracers--player_targeting-directional"}
 		},
 	},
 
 -- resistances section
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--resistance_tree_flat",
+		name = "beshineis_missy_tracers--resistance_tree_flat",
 		setting_type = "startup",
 		default_value = 2,
 		order = "r1f",
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--resistance_tree_percent",
+		name = "beshineis_missy_tracers--resistance_tree_percent",
 		setting_type = "startup",
 		default_value = 65,
 		maximum_value = 100,
@@ -207,14 +207,14 @@ data:extend({
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--resistance_rock_flat",
+		name = "beshineis_missy_tracers--resistance_rock_flat",
 		setting_type = "startup",
 		default_value = 4,
 		order = "r2f",
 	},
 	{
 		type = "double-setting",
-		name = "beshineis_tracers--resistance_rock_percent",
+		name = "beshineis_missy_tracers--resistance_rock_percent",
 		setting_type = "startup",
 		default_value = 75,
 		maximum_value = 100,
@@ -223,7 +223,7 @@ data:extend({
 	{
 		hidden = not mods["space-age"],
 		type = "double-setting",
-		name = "beshineis_tracers--resistance_stompershell_flat",
+		name = "beshineis_missy_tracers--resistance_stompershell_flat",
 		setting_type = "startup",
 		default_value = 4,
 		order = "r3f",
@@ -231,7 +231,7 @@ data:extend({
 	{
 		hidden = not mods["space-age"],
 		type = "double-setting",
-		name = "beshineis_tracers--resistance_stompershell_percent",
+		name = "beshineis_missy_tracers--resistance_stompershell_percent",
 		setting_type = "startup",
 		default_value = 75,
 		maximum_value = 100,
