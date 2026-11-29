@@ -1,10 +1,8 @@
 require("util") -- to initialize default libs properly
 require("libs/caching_common")
+local profile = require("libs/profile")
 local utils = require("libs/utils")
 local math2d = require("math2d")
-
-local MOD_NAME_RAW = script.mod_name
-local MOD_NAME = { "mod-name." .. MOD_NAME_RAW }
 
 --#region startup configs
 ---@type "unified"|"projectile_spawner"|"hidden_turret"
@@ -14,6 +12,8 @@ if mode_of_operation ~= "projectile_spawner" then
 	return
 end
 
+local prediction_overshoot_ticks = tonumber(settings.startup["beshineis_missy_tracers--prediction_overshoot_ticks"].value) or 0
+local directional_snapping_radius = tonumber(settings.startup["beshineis_missy_tracers--directional_snapping_radius"].value) or 0
 --- @type "directional"|"entity_leading"|"entity"|"vanilla"
 local player_targeting = tostring(settings.startup["beshineis_missy_tracers--player_targeting"].value) or "directional"
 --[[ One day this setting will be runtime
@@ -26,11 +26,7 @@ script.on_player_removed(defines.events.on_player_removed, function (event)
 	end
 end)
 ]]
-local prediction_overshoot_ticks = tonumber(settings.startup["beshineis_missy_tracers--prediction_overshoot_ticks"].value) or 0
-
 local registered_tracers = (prototypes.mod_data["beshineis_missy_tracers--mod_data-tracers"] or { data = {}}).data
-
-local directional_snapping_radius = tonumber(settings.startup["beshineis_missy_tracers--directional_snapping_radius"].value) or 0
 --#endregion
 
 --#region debug helpers
@@ -75,19 +71,6 @@ local function debug_draw_line(reference_entity, start, finish, color, thickness
 end
 --#endregion
 
---#region lookups
-
-local ammo_inventory_map = {
-	["ammo-turret"] = defines.inventory.turret_ammo,
-	["artillery-turret"] = defines.inventory.artillery_turret_ammo,
-	["artillery-wagon"] = defines.inventory.artillery_wagon_ammo,
-	["car"] = defines.inventory.car_ammo,
-	["spider-vehicle"] = defines.inventory.spider_ammo,
-	["character"] = defines.inventory.character_ammo
-}
---#endregion
-
-
 --[[
 General idea:
 Cache stable values per entity and update is once relevant event happens
@@ -109,141 +92,467 @@ on_player_ammo_inventory_changed - to detect player gun ammo swap
 
 
 See: https://lua-api.factorio.com/stable/defines.html#defines.events
-
 ]]--
 
-
-
-
-
---#region game events handlers
-
--- separate generator to minimize effect on main random
-script.on_init(function()
-	storage.generator = game.create_random_generator()
-	cache_prototypes(true)
-end)
-
-script.on_load(function()
-	cache_prototypes(false)
-end)
-
--- aka: do once
-script.on_event(defines.events.on_tick, function (event)
-	utils.print_accumulated_errors()
-	-- DO NOT CACHE PROTOTYPES HERE. Turret/other player may fire at this exact moment, while state is not yet synchronized!!!
-	script.on_event(defines.events.on_tick, nil) -- undefine itself
-end)
-
-script.on_event(defines.events.on_force_created, function (event)
-	utils.on_force_created(event.force)
-	cache_force(event.force.name, event.force)
-end)
-
--- handle global tech reset
-script.on_event(defines.events.on_force_reset, function (event)
-	cached_force_technology[event.force.name] = nil
-	cache_force(event.force.name, event.force)
-end)
-
---handle technology bonuses reapply by some other script
-script.on_event(defines.events.on_technology_effects_reset, function (event)
-	cached_force_technology[event.force.name] = nil
-	cache_force(event.force.name, event.force)
-end)
-
--- handle force merge (or force remove disguised as merge)
-script.on_event(defines.events.on_forces_merged, function (event)
-	cached_force_technology[event.source_name] = nil
-	cache_force(event.destination.name, event.destination)
-end)
-
--- see https://lua-api.factorio.com/stable/concepts/TechnologyModifier.html
-local research_effect_type_handlers = { }
-research_effect_type_handlers["ammo-damage"] = function (effect, force)
-	local ammo_category_name = effect.ammo_category
-	if valid_ammo_category(ammo_category_name) then
-		cached_force_technology[force.name].ammo_category_damage_multiplier[ammo_category_name] = 1.0 + force.get_ammo_damage_modifier(ammo_category_name)
-	end
-end
-research_effect_type_handlers["turret-attack"] = function (effect, force)
-	local turret_id = effect.turret_id
-
-	local turret_prototype = supported_entity_prototypes[turret_id]
-
-	if is_turret_supported(turret_id, turret_prototype) then
-		cached_force_technology[force.name].turret_damage_multiplier[turret_id] = 1.0 + force.get_turret_attack_modifier(turret_id)
-	end
-end
-research_effect_type_handlers["artillery-range"] = nil -- not supported, but left for the future
-
-script.on_event(defines.events.on_research_finished, function (event)
-	for _, effect in ipairs(event.research.prototype.effects) do
-		local handler = research_effect_type_handlers[effect.type]
-		if handler then
-			handler(effect, event.research.force)
-		end
-	end
-end)
-
-script.on_event(defines.events.on_research_reversed, function (event)
-	for _, effect in ipairs(event.research.prototype.effects) do
-		local handler = research_effect_type_handlers[effect.type]
-		if handler then
-			handler(effect, event.research.force)
-		end
-	end
-end)
-
---#endregion
 
 --#region actual logic
+---@param start_pos MapPosition
+---@param target_pos MapPosition
+---@return MapPosition
+local function get_direction_to_target(start_pos, target_pos)
+		local dx = target_pos.x - start_pos.x -- horizontal offset to target
+		local dy = target_pos.y - start_pos.y -- vertical offset to target
+		local dist = math.sqrt(dx * dx + dy * dy)
 
---[[
-general event processing:
-- get entity that shoots (for vehicle - also entity that targets)
-- use cached ammo to get ammo bonuses (also cached) <with quality>
-- use cached entity params (+ammo from before) to caclulate range <with quality>
-- get/pick target (expected to be slowest for player/vehicle)
-- apply prediction
-- apply deviation <with quality>
-- create projectile (cache tracer if too costly)
-]]--
+	-- Normalized direction vector
+	return { x = dx/dist, y = dy/dist}
+end
+
+--- calculates deviated shot_direction and range
+---@param shot_direction MapPosition
+---@param range double
+---@param range_deviation double
+---@param angle_devialtion double
+---returns shoot direction, range and projectile speed
+---@return MapPosition, double, double
+local function apply_deviation(shot_direction, range, projectile_speed, range_deviation, angle_devialtion, speed_deviation)
+	-- abusing short circuiting, to remove branching
+
+	-- find random point inside unit circle, arbitrary picked axis controls range deviation percent, other - angle deviation percent
+	local paired_random_values = ((range_deviation > 0 or angle_devialtion > 0) and
+									math2d.position.rotate_vector({storage.generator() * 0.5, 0}, storage.generator() * 360))
+									or { x = 0, y = 0}
+
+	local range_deviation_coef = 1 + paired_random_values.x * range_deviation -- how much we over/under shoot target
+	range = range * range_deviation_coef
+
+	local angular_deviation_value = paired_random_values.y * angle_devialtion -- how much we miss target
+	-- apply angular deviation conditionally
+	shot_direction = (angle_devialtion > 0
+						and math2d.position.rotate_vector(shot_direction, angular_deviation_value))
+						or shot_direction
+
+	projectile_speed = projectile_speed + ((speed_deviation > 0 and
+											(2.0 * storage.generator() - 1.0) * speed_deviation)
+											or 0)
+	return shot_direction, range, projectile_speed
+end
+
+---@param target_entity LuaEntity
+---@param start_pos MapPosition
+---@param projectile_speed double?
+---@return MapPosition
+local function predict_target_position(target_entity, start_pos, projectile_speed)
+	local target_pos = target_entity.position
+	-- assuming that projectile doesn't inherit shooters speed
+	if projectile_speed and projectile_speed > 0 then
+		-- apply prediction
+		local target_vel = target_entity.speed or 0
+		local target_dir = target_entity.orientation -- rotation value [0, 1), 0 - north, 0.25 - east, 0.5 - south, 0.75 - west
+
+		-- Simple linear velocity vector approximation TODO: build lookup table? (actual orientation is limited anyway)
+		local vx = math.sin(target_dir * 2 * math.pi) * target_vel
+		local vy = -math.cos(target_dir * 2 * math.pi) * target_vel
+
+		local dx = target_pos.x - start_pos.x -- horizontal offset to target
+		local dy = target_pos.y - start_pos.y -- vertical offset to target
+		local distance = math.sqrt(dx * dx + dy * dy)
+		if distance > 0 then
+			-- projectile_speed is in tiles per tick, 60 ticks per second
+			local flight_time = distance / projectile_speed + prediction_overshoot_ticks -- deliberatly using average speed for prediction
+
+			target_pos.x = target_pos.x + (vx * flight_time)
+			target_pos.y = target_pos.y + (vy * flight_time)
+		end
+	end
+	return target_pos
+end
+
+---@param turret LuaEntity
+---@param ammo_inventory_define defines.inventory
+---@return LuaItemStack?
+local function get_active_turret_ammo(turret, ammo_inventory_define)
+	local ammo_inventory = turret.get_inventory(ammo_inventory_define) or {} -- TODO: cache reference on inventory?
+	-- first non empty slot is used by default
+	for i = 1, #ammo_inventory do
+		if ammo_inventory[i].valid_for_read then
+			return ammo_inventory[i]
+		end
+	end
+	return nil
+end
+---@param vehicle LuaEntity
+---@param ammo_inventory_define defines.inventory
+---@return LuaItemStack?
+local function get_active_vehicle_ammo(vehicle, ammo_inventory_define)
+	local ammo_inventory = vehicle.get_inventory(ammo_inventory_define) or {} -- TODO: cache reference on inventory?
+	return ammo_inventory[vehicle.selected_gun_index]
+end
+
+
+---@param player LuaEntity
+---@return LuaItemStack?, LuaItemStack?
+local function get_active_player_gun_and_ammo(player)
+	local selected_gun_index = player.selected_gun_index
+	local gun_inv = player.get_inventory(defines.inventory.character_guns) or {} -- TODO: cache reference on inventory?
+	local ammo_inventory = player.get_inventory(defines.inventory.character_ammo) or {} -- TODO: cache reference on inventory?
+	return gun_inv[selected_gun_index], ammo_inventory[selected_gun_index]
+end
+
+---@param player LuaEntity
+---@param max_range double
+---@param vehicle LuaEntity? -- will override position, so 'remote control' won't screw up targetting
+---@return MapPosition, LuaEntity?
+local function pick_nearest_target(player, max_range, vehicle)
+	local shooting_state = player.shooting_state
+	local target_entity = nil
+	local target_pos = nil
+	if shooting_state.state == defines.shooting.shooting_selected then
+		target_entity = player.selected
+	elseif shooting_state.state == defines.shooting.shooting_enemies then
+		local found
+		if player_targeting == "directional" then
+			if directional_snapping_radius > 0 then
+				found = (vehicle or player).surface.find_entities_filtered{
+					position = shooting_state.position,
+					radius = directional_snapping_radius,
+					collision_mask = utils.projectile_collision_mask_inverted,
+					force = utils.get_targetable_forces_for(player.force.name),
+					limit = 1
+				}
+			end
+		else
+			found = (vehicle or player).surface.find_entities_filtered{
+				position = (vehicle or player).position,
+				radius = max_range,
+				collision_mask = utils.projectile_collision_mask_inverted,
+				force = utils.get_targetable_forces_for(player.force.name),
+				limit = 1
+			}
+		end
+		if found and #found > 0 then
+			target_entity = found[1]
+		end
+	end
+
+	target_pos = (target_entity and target_entity.position) or shooting_state.position
+	return target_pos, target_entity
+end
+
+---@param player_or_vehicle LuaEntity player or vehicle
+---@param start_pos MapPosition initial position from where projectile will be fired
+---@param target_pos MapPosition initial position of target
+---@return MapPosition - updated position of target
+local function fix_pointing_too_close(player_or_vehicle, start_pos, target_pos)
+	local position = player_or_vehicle.position
+	local to_target_pos_x = target_pos.x - position.x
+	local to_target_pos_y = target_pos.y - position.y
+	local dist_to_target_pos = math.sqrt(to_target_pos_x * to_target_pos_x + to_target_pos_y * to_target_pos_y)
+
+	local to_start_pos_x = start_pos.x - position.x
+	local to_start_pos_y = start_pos.y - position.y
+	local dist_to_start_pos = math.sqrt(to_start_pos_x * to_start_pos_x + to_start_pos_y * to_start_pos_y)
+
+	if not (dist_to_target_pos >= dist_to_start_pos) then -- Nan protected
+		target_pos.x = position.x + to_start_pos_x * 2
+		target_pos.y = position.y + to_start_pos_y * 2
+	end
+	return target_pos
+end
+
+--- deviation, tracer, projectile creation
+---@param entity LuaEntity
+---@param start_pos MapPosition
+---@param target_pos MapPosition
+---@param range double
+---@param base_damage_modifiers table
+---@param entity_configuration any
+---@param entity_quality_cache QualityCacheElement
+---@param ammo_name string?
+local function process_event_common(entity, start_pos, target_pos, range, base_damage_modifiers, entity_configuration, entity_quality_cache, ammo_name)
+	local entity_position = entity.position
+	--[[
+		IMPORTANT: we are calculating as if bullets is fired for center of turret
+		This way range will be applied properly, even for ridiculous barrel offsets
+		Also that removes need for 'aimed to close' fix for player and vehicle
+	]]--
+	local shot_direction = get_direction_to_target(entity_position, target_pos)
+	local projectile_speed = entity_configuration.projectile_speed
+
+	profile.start_profile("deviation_profiler") -- <0.01ms - negligible
+	do -- actual deviation
+		local range_deviation = entity_configuration.range_deviation * entity_quality_cache.deviation_coef
+		local angle_devialtion = entity_configuration.angle_deviation * entity_quality_cache.deviation_coef
+		local speed_deviation = entity_configuration.projectile_speed_deviaton
+		shot_direction, range, projectile_speed = apply_deviation(shot_direction, range, projectile_speed, range_deviation, angle_devialtion, speed_deviation)
+	end
+	profile.stop_profile("deviation_profiler")
+
+	profile.start_profile("tracer_lookup_profiler") -- ~0.002ms - negligible
+	local tracer = entity_configuration.projectile_override.tracer_name or utils.match_best_tracer(registered_tracers, ammo_name, ammo_source_type_map[entity.type])
+	profile.stop_profile("tracer_lookup_profiler")
+
+	profile.start_profile("spawn_profiler") -- ~0.02ms - fixed costs
+	local end_pos = {
+		x = entity_position.x + shot_direction.x * range,
+		y = entity_position.y + shot_direction.y * range,
+	}
+
+	entity.surface.create_entity{
+			name = tracer,
+			position = start_pos,
+			force = entity.force,
+			source = entity,
+			target = end_pos,
+			speed = projectile_speed,
+			max_range = range,
+			base_damage_modifiers = base_damage_modifiers,
+			-- May conflit with other mods :(
+			bonus_damage_modifiers = {}
+	}
+	profile.stop_profile("spawn_profiler")
+end
 
 ---@param event EventData.on_script_trigger_effect
 local function process_turret_event(event)
-	local profiler = helpers.create_profiler()
+	profile.active_category("turret-")
+	profile.prepare_profile("cache_access_profiler")
+	profile.prepare_profile("cache_access_ammo_profiler")
+	profile.prepare_profile("cache_access_turret_profiler")
+	profile.prepare_profile("cache_access_force_profiler")
+	profile.prepare_profile("prediction_profiler")
+	profile.prepare_profile("deviation_profiler")
+	profile.prepare_profile("tracer_lookup_profiler")
+	profile.prepare_profile("spawn_profiler")
+	profile.start_profile("total_profiler")
+
 	if not event.effect_id or event.effect_id ~= "beshineis_missy_tracers--spawn-bullet-projectile" then
 		return
 	end
 
-	profiler.stop()
-	---@diagnostic disable-next-line: assign-type-mismatch
-	log({"", "[", MOD_NAME, "] event for entity \"", (event.source_entity and event.source_entity.name) or "...", "\"[turret] took: ", profiler})
+	local turret = event.source_entity
+	if not turret or not turret.valid then
+		return
+	end
+
+	profile.start_profile("cache_access_profiler") -- ~0.03
+	profile.start_profile("cache_access_turret_profiler") -- <0.005ms - negligible
+	local turret_quality_cache = cached_quality[(utils.using_quality and turret.quality.name) or utils.stub_quality]
+	local turret_range_multiplier = turret_quality_cache.range_multiplier
+	local turret_prototype_cache = cached_turret[turret.name]
+	local turret_configuration = turret_prototype_cache.entity_configuration
+	profile.stop_profile("cache_access_turret_profiler")
+
+	-- This function located here boosts cache_access_profiler by 30% (!!!)
+	local ammo = get_active_turret_ammo(turret, turret_prototype_cache.ammo_inventory_define) -- TODO: we can cache it per entity ideally
+	profile.start_profile("cache_access_ammo_profiler") -- ~0.015
+	local ammo_name = (ammo and ammo.name) or nil
+	local ammo_cache = cached_ammo[ammo_name or "unknown"]
+	local ammo_range_multiplyer = ammo_cache.source_type_turret.range_multiplier
+	local ammo_damage_multiplier = (ammo and utils.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
+	profile.stop_profile("cache_access_ammo_profiler")
+
+
+	profile.start_profile("cache_access_force_profiler") -- <0.004ms - negligible
+	local force = turret.force
+	local force_technology_cache = cached_force_technology[force.name] -- TODO: use IDS as lookup instead? Store name just as additional parameter for debug?
+	local base_damage_modifiers = {
+		damage_modifier = turret_prototype_cache.damage_multiplier * turret_quality_cache.damage_multiplier * ammo_damage_multiplier
+			* force_technology_cache.ammo_category_damage_multiplier[ammo_cache.category] -- TODO: remove lookup? Cache in turret entity?
+			* force_technology_cache.turret_damage_multiplier[turret.name] -- TODO: cache per turret entity instead?
+	}
+	profile.stop_profile("cache_access_force_profiler")
+	profile.stop_profile("cache_access_profiler")
+
+	profile.start_profile("prediction_profiler") -- <0.007ms - negligible
+	local target_pos = predict_target_position(turret.shooting_target, turret.position, turret_configuration.projectile_speed)
+	profile.stop_profile("prediction_profiler")
+
+	local start_pos = event.source_position or { x = 0, y = 0}
+	local range = turret_prototype_cache.range * turret_range_multiplier * ammo_range_multiplyer
+	process_event_common(turret, start_pos, target_pos, range, base_damage_modifiers, turret_configuration, turret_quality_cache, ammo_name)
+
+	profile.stop_profile("total_profiler")
+	profile.active_category(nil)
 end
 
 ---@param event EventData.on_script_trigger_effect
 local function process_player_event(event)
-	local profiler = helpers.create_profiler()
+	profile.active_category("player-")
+	profile.prepare_profile("cache_access_profiler")
+	profile.prepare_profile("cache_access_ammo_profiler")
+	profile.prepare_profile("cache_access_player_profiler")
+	profile.prepare_profile("cache_access_force_profiler")
+	profile.prepare_profile("pick_target_profiler")
+	profile.prepare_profile("prediction_profiler")
+	profile.prepare_profile("deviation_profiler")
+	profile.prepare_profile("tracer_lookup_profiler")
+	profile.prepare_profile("spawn_profiler")
+	profile.start_profile("total_profiler") -- ~0.11ms
+
 	if not event.effect_id or event.effect_id ~= "beshineis_missy_tracers--spawn-bullet-projectile" then
 		return
 	end
 
-	profiler.stop()
-	---@diagnostic disable-next-line: assign-type-mismatch
-	log({"", "[", MOD_NAME, "] event for entity \"", (event.source_entity and event.source_entity.name) or "...", "\"[player] took: ", profiler})
+	local player = event.source_entity
+	if not player or not player.valid then
+		return
+	end
+
+	profile.start_profile("cache_access_profiler") -- ~0.033ms
+	local gun, ammo = get_active_player_gun_and_ammo(player) -- <0.015ms - too much, but there is limited number of players on the map, so can do
+
+	profile.start_profile("cache_access_ammo_profiler") -- ~0.01ms
+	local ammo_name = (ammo and ammo.name) or nil
+	local ammo_cache = cached_ammo[ammo_name or "unknown"]
+	local ammo_range_multiplyer = ammo_cache.source_type_turret.range_multiplier
+	local ammo_damage_multiplier = (ammo and utils.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
+	profile.stop_profile("cache_access_ammo_profiler")
+
+	profile.start_profile("cache_access_player_profiler") -- ~0.003ms - negligible
+	local gun_quality_cache = cached_quality[(utils.using_quality and gun and gun.quality.name) or utils.stub_quality]
+	local gun_range_multiplier = gun_quality_cache.range_multiplier
+	local gun_prototype_cache = cached_gun[(gun and gun.name) or "unknown"]
+	local gun_configuration = gun_prototype_cache.entity_configuration
+	profile.stop_profile("cache_access_player_profiler")
+
+	profile.start_profile("cache_access_force_profiler") -- ~0.004ms - negligible
+	local force = player.force
+	local force_technology_cache = cached_force_technology[force.name] -- TODO: use IDS as lookup instead? Store name just as additional parameter for debug?
+	local base_damage_modifiers = {
+		damage_modifier = gun_quality_cache.damage_multiplier * ammo_damage_multiplier
+			* force_technology_cache.ammo_category_damage_multiplier[ammo_cache.category] -- TODO: remove lookup? Cache in turret entity?
+	}
+	profile.stop_profile("cache_access_force_profiler")
+	profile.stop_profile("cache_access_profiler")
+
+	local range = gun_prototype_cache.range * gun_range_multiplier * ammo_range_multiplyer
+
+	profile.start_profile("pick_target_profiler") -- ~0.033 - bad, but expected
+	local shooting_state = player.shooting_state
+	if shooting_state.state == defines.shooting.not_shooting then
+		error("Shooting event fired, but shooter isn't shooting.")
+	end
+
+	---@type LuaEntity?
+	local target_entity = nil
+	local target_pos = shooting_state.position
+	if player_targeting ~= "vanilla" and player_targeting ~= "entity" then
+		target_pos, target_entity = pick_nearest_target(player, range)
+	end
+	profile.stop_profile("pick_target_profiler")
+
+	profile.start_profile("prediction_profiler") -- ~0.001ms for "lua" + "direction"/"entity" targeting, ~0.007ms for others
+	if target_entity and (player_targeting == "vanilla" or player_targeting == "entity_leading" or mode_of_operation == "unified") then
+		target_pos = predict_target_position(target_entity, player.position, gun_configuration.projectile_speed)
+	end
+	profile.stop_profile("prediction_profiler")
+
+	local start_pos = event.source_position or { x = 0, y = 0}
+	process_event_common(player, start_pos, target_pos, range, base_damage_modifiers, gun_configuration, gun_quality_cache, ammo_name)
+
+	profile.stop_profile("total_profiler")
+	profile.active_category(nil)
 end
+
+script.on_nth_tick(240, function (p1)
+	profile.print_all_statistics()
+end)
 
 ---@param event EventData.on_script_trigger_effect
 local function process_vehicle_event(event)
-	local profiler = helpers.create_profiler()
+	profile.active_category("vehicle-")
+	profile.prepare_profile("cache_access_profiler")
+	profile.prepare_profile("cache_access_ammo_profiler")
+	profile.prepare_profile("cache_access_gun_profiler")
+	profile.prepare_profile("cache_access_vehicle_profiler")
+	profile.prepare_profile("cache_access_force_profiler")
+	profile.prepare_profile("pick_target_profiler")
+	profile.prepare_profile("prediction_profiler")
+	profile.prepare_profile("deviation_profiler")
+	profile.prepare_profile("tracer_lookup_profiler")
+	profile.prepare_profile("spawn_profiler")
+	profile.start_profile("total_profiler")
+
 	if not event.effect_id or event.effect_id ~= "beshineis_missy_tracers--spawn-bullet-projectile" then
 		return
 	end
 
-	profiler.stop()
-	---@diagnostic disable-next-line: assign-type-mismatch
-	log({"", "[", MOD_NAME, "] event for entity \"", (event.source_entity and event.source_entity.name) or "...", "\"[vehicle] took: ", profiler})
+	local vehicle = event.source_entity
+	if not vehicle or not vehicle.valid then
+		return
+	end
+
+	local shooter = (vehicle.driver_is_gunner and vehicle.get_driver()) or (not vehicle.driver_is_gunner and (vehicle.get_passenger() or vehicle.get_driver()))
+	if not shooter then
+		error("Vehicle " .. vehicle.name .. " is shooting on its own. Has AI uprising begun? Notify mod author")
+	end
+	---@cast shooter LuaEntity
+
+	profile.start_profile("cache_access_profiler")
+	profile.start_profile("cache_access_vehicle_profiler") -- ~0.003ms - negligible
+	local vehicle_quality_cache = cached_quality[(utils.using_quality and vehicle.quality.name) or utils.stub_quality]
+	local vehicle_prototype_cache = cached_vehicle[vehicle.name]
+	--local vehicle_configuration = vehicle_prototype_cache.entity_configuration
+	profile.stop_profile("cache_access_vehicle_profiler")
+
+	local ammo = get_active_vehicle_ammo(vehicle, vehicle_prototype_cache.ammo_inventory_define)
+
+	profile.start_profile("cache_access_ammo_profiler")
+	local ammo_name = (ammo and ammo.name) or nil
+	local ammo_cache = cached_ammo[ammo_name or "unknown"]
+	local ammo_range_multiplyer = ammo_cache.source_type_turret.range_multiplier
+	local ammo_damage_multiplier = (ammo and utils.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
+	profile.stop_profile("cache_access_ammo_profiler")
+
+	profile.start_profile("cache_access_gun_profiler") -- ~0.003ms - negligible
+	-- not a mistake! quality is stored on vehicle, but gun is the thing shooting
+	local gun_range_multiplier = vehicle_quality_cache.range_multiplier
+	local gun_prototype_cache = vehicle_prototype_cache.indexed_guns[vehicle.selected_gun_index] or cached_gun["unknown"] -- should always be present
+	local gun_configuration = gun_prototype_cache.entity_configuration
+	profile.stop_profile("cache_access_gun_profiler")
+
+	profile.start_profile("cache_access_force_profiler") -- ~0.004ms - negligible
+	local force = shooter.force
+	local force_technology_cache = cached_force_technology[force.name] -- TODO: use IDS as lookup instead? Store name just as additional parameter for debug?
+	local base_damage_modifiers = {
+		damage_modifier = vehicle_quality_cache.damage_multiplier * ammo_damage_multiplier
+			* force_technology_cache.ammo_category_damage_multiplier[ammo_cache.category] -- TODO: remove lookup? Cache in turret entity?
+	}
+	profile.stop_profile("cache_access_force_profiler")
+	profile.stop_profile("cache_access_profiler")
+
+	local range = gun_prototype_cache.range * gun_range_multiplier * ammo_range_multiplyer
+
+	profile.start_profile("pick_target_profiler") -- ~0.033 - bad, but expected
+	local shooting_state = shooter.shooting_state
+	--[[ -- for vehicle it is possible, when turret is not rotated towards target
+	if shooting_state.state == defines.shooting.not_shooting then
+		error("Shooting event fired, but shooter isn't shooting.")
+		return
+	end
+	]]--
+
+	---@type LuaEntity?
+	local target_entity = nil
+	local target_pos = shooting_state.position
+	if player_targeting ~= "vanilla" and player_targeting ~= "entity" then
+		target_pos, target_entity = pick_nearest_target(shooter, range, vehicle)
+	end
+
+	profile.stop_profile("pick_target_profiler")
+
+	profile.start_profile("prediction_profiler") -- ~0.001ms for "lua" + "direction"/"entity" targeting, ~0.007ms for others
+	if target_entity and (player_targeting == "vanilla" or player_targeting == "entity_leading" or mode_of_operation == "unified") then
+		target_pos = predict_target_position(target_entity, vehicle.position, gun_configuration.projectile_speed)
+	end
+	profile.stop_profile("prediction_profiler")
+
+	local start_pos = event.source_position or { x = 0, y = 0}
+	process_event_common(vehicle, start_pos, target_pos, range, base_damage_modifiers, gun_configuration, vehicle_quality_cache, ammo_name)
+
+	profile.stop_profile("total_profiler")
+	profile.active_category(nil)
 end
 
 script.on_event("beshineis_missy_tracers_spawn_bullet_projectile_event",

@@ -29,6 +29,15 @@ local supported_weapon_prototype_types = {
 	-- TODO: combat robot??? never checked how it works :(
 }
 
+local ammo_inventory_map = {
+	["ammo-turret"] = defines.inventory.turret_ammo,
+	["artillery-turret"] = defines.inventory.artillery_turret_ammo,
+	["artillery-wagon"] = defines.inventory.artillery_wagon_ammo,
+	["car"] = defines.inventory.car_ammo,
+	["spider-vehicle"] = defines.inventory.spider_ammo,
+	["character"] = defines.inventory.character_ammo
+}
+
 ---@type table<string, ("default")|("turret")|("vehicle")|("player")>
 ammo_source_type_map = {
 	["ammo-turret"] = "turret",
@@ -79,7 +88,7 @@ do
 end
 
 ---@type table<QualityName, QualityCacheElement>
-local cached_quality = {}
+cached_quality = {}
 cached_quality[utils.stub_quality] = {
 	range_multiplier = 1,
 	damage_multiplier = 1,
@@ -103,20 +112,31 @@ do
 	local ammo_type_cache_element = {}
 
 	---@class AmmoCacheElement
+	---@field category AmmoCategoryName
 	---@field archetype ProjectileArchetype
-	---@field source_type table<("default")|("player")|("turret")|("vehicle"), AmmoTypeCacheElement>
+	---@field source_type_default AmmoTypeCacheElement
+	---@field source_type_player AmmoTypeCacheElement
+	---@field source_type_turret AmmoTypeCacheElement
+	---@field source_type_vehicle AmmoTypeCacheElement
 	local ammo_cache_element = {}
 end
 
 ---@type table<string, AmmoCacheElement>
-local cached_ammo = {}
+cached_ammo = {}
 cached_ammo["unknown"] = {
+	category = "bullet",
 	archetype = archetypes_map["unknown"],
-	source_type = {
-		default = {
+	source_type_default = {
 			range_multiplier = 1,
-			--base_damage = 0, -- useless for now
-		}
+	},
+	source_type_player = {
+			range_multiplier = 1,
+	},
+	source_type_turret = {
+			range_multiplier = 1,
+	},
+	source_type_vehicle = {
+			range_multiplier = 1,
 	}
 }
 
@@ -128,7 +148,11 @@ do
 end
 
 ---@type table<string, GunCacheElement>
-local cached_gun = {}
+cached_gun = {}
+cached_gun["unknown"] = {
+	range = minimal_bullet_range,
+	entity_configuration = entity_configurations["default"]
+}
 
 do
 	---@class TurretCacheElement
@@ -136,21 +160,23 @@ do
 	---@field damage_multiplier double
 	---@field rotation_speed double
 	---@field entity_configuration table
+	---@field ammo_inventory_define defines.inventory
 	local turret_cache_element = {}
 end
 
 ---@type table<string, TurretCacheElement>
-local cached_turret = {}
+cached_turret = {}
 
 do
 	---@class VehicleCacheElement
+	---@field ammo_inventory_define defines.inventory
 	---@field indexed_guns (GunCacheElement|false)[]
-	---@field entity_configuration table
+	-- ---@field entity_configuration table
 	local vehicle_cache_element = {}
 end
 
 ---@type table<string, VehicleCacheElement>
-local cached_vehicle = {}
+cached_vehicle = {}
 
 --#endregion
 
@@ -223,6 +249,10 @@ local function cache_quality(quality_name, quality_prototype)
 		cached_quality[quality_name] = table.deepcopy(cached_quality[utils.stub_quality])
 	end
 
+	if not utils.using_quality then
+		return -- all will be stubbed, less branches overall
+	end
+
 	local quality_cached = cached_quality[quality_name]
 
 	quality_cached.range_multiplier = quality_prototype.range_multiplier
@@ -276,20 +306,23 @@ local function cache_ammo(ammo_name, ammo_prototype)
 	local counter = 0
 
 	local ammo_cached = cached_ammo[ammo_name]
+	ammo_cached.category = ammo_prototype.ammo_category.name -- just in case, even if only "bullet" expected for now
 	ammo_cached.archetype = match_archetype(ammo_name)
 	for _, ammo_source_type_name in ipairs(ammo_source_types_array) do
 		local ammo_type = ammo_prototype.get_ammo_type(ammo_source_type_name)
 		if ammo_type then
 			counter = counter + 1
 
-			if not ammo_cached.source_type[ammo_source_type_name] then
-				ammo_cached.source_type[ammo_source_type_name] = table.deepcopy(cached_ammo["unknown"].source_type["default"])
+			local ammo_cached_source_type = ammo_cached.source_type_default
+			if ammo_source_type_name == "player" then
+				ammo_cached_source_type = ammo_cached.source_type_player
+			elseif ammo_source_type_name == "turret" then
+				ammo_cached_source_type = ammo_cached.source_type_turret
+			elseif ammo_source_type_name == "vehicle" then
+				ammo_cached_source_type = ammo_cached.source_type_vehicle
 			end
 
-			ammo_cached.source_type[ammo_source_type_name] = {
-				range_multiplier = ammo_type.range_modifier,
-				-- base_damage = ammo_cached.archetype.reference_damage -- TODO: for now values is deliberatly removed during projectile prototype creations
-			}
+			ammo_cached_source_type.range_multiplier = ammo_type.range_modifier
 		end
 	end
 
@@ -305,8 +338,7 @@ end
 ---@return integer how many prototypes were cached
 local function cache_gun(gun_name, gun_prototype)
 	if not cached_gun[gun_name] then
-		---@diagnostic disable-next-line: missing-fields
-		cached_gun[gun_name] = {}
+		cached_gun[gun_name] = table.deepcopy(cached_gun["unknown"])
 	end
 
 	local gun_cache = cached_gun[gun_name]
@@ -332,6 +364,9 @@ local function cache_turret(turret_name, turret_prototype)
 	turret_cache.range = (turret_prototype.attack_parameters and turret_prototype.attack_parameters.range) or minimal_bullet_range
 	turret_cache.range = math.max(turret_cache.range, minimal_bullet_range) -- should never be invoked, due to editing of prototypes on data stage, but let it be here
 
+	turret_cache.damage_multiplier = (turret_prototype.attack_parameters and turret_prototype.attack_parameters.damage_modifier) or 1
+	turret_cache.ammo_inventory_define = ammo_inventory_map[turret_prototype.type]
+
 	turret_cache.rotation_speed = turret_prototype.rotation_speed
 
 	turret_cache.entity_configuration = entity_configurations[turret_name] or entity_configurations["default"]
@@ -343,13 +378,15 @@ end
 ---@return integer how many prototypes were cached
 local function cache_vehicle(vehicle_name, vehicle_prototype)
 	if not cached_vehicle[vehicle_name] then
-		---@diagnostic disable-next-line: missing-fields
 		cached_vehicle[vehicle_name] = {
+			ammo_inventory_define = defines.inventory.car_ammo,
 			indexed_guns = {}
 		}
 	end
 
 	local vehicle_cache = cached_vehicle[vehicle_name]
+
+	vehicle_cache.ammo_inventory_define = ammo_inventory_map[vehicle_prototype.type]
 
 	-- map guns configurations
 	for gun_index, gun_prototype in pairs(vehicle_prototype.indexed_guns) do
@@ -373,27 +410,6 @@ function cache_prototypes(on_init)
 				cache_quality(name, prototype)
 			end
 		end
-	end
-
-	do -- force (technologies)
-		local profiler = helpers.create_profiler()
-		local forces_count = 0
-		if on_init then
-			if not storage.cached_force_technology then
-				storage.cached_force_technology = {}
-			end
-			for name, force in pairs(game.forces) do
-				cache_force(name, force)
-				forces_count = forces_count + 1
-			end
-		else
-			cached_force_technology = storage.cached_force_technology
-			forces_count = table_size(cached_force_technology)
-		end
-
-		profiler.stop()
-		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", MOD_NAME, "] Cached ", tostring(forces_count), " forces types in: ", profiler})
 	end
 
 	do -- ammo and guns
@@ -457,5 +473,109 @@ function cache_prototypes(on_init)
 		---@diagnostic disable-next-line: assign-type-mismatch
 		log({"", "[", MOD_NAME, "] Cached ", tostring(cached_turrets_count), " turret, ", tostring(cached_vehicles_count), " vehicle types in: ", profiler})
 	end
+
+	do -- force (technologies)
+		local profiler = helpers.create_profiler()
+		local forces_count = 0
+		if on_init then
+			if not storage.cached_force_technology then
+				storage.cached_force_technology = {}
+			end
+			for name, force in pairs(game.forces) do
+				cache_force(name, force)
+				forces_count = forces_count + 1
+			end
+		else
+			cached_force_technology = storage.cached_force_technology
+			forces_count = table_size(cached_force_technology)
+		end
+
+		profiler.stop()
+		---@diagnostic disable-next-line: assign-type-mismatch
+		log({"", "[", MOD_NAME, "] Cached ", tostring(forces_count), " forces types in: ", profiler})
+	end
 end
+--#endregion
+
+
+
+--#region game events handlers
+
+-- separate generator to minimize effect on main random
+script.on_init(function()
+	storage.generator = game.create_random_generator()
+	cache_prototypes(true)
+end)
+
+script.on_load(function()
+	cache_prototypes(false)
+end)
+
+-- aka: do once
+script.on_event(defines.events.on_tick, function (event)
+	utils.print_accumulated_errors()
+	-- DO NOT CACHE PROTOTYPES HERE. Turret/other player may fire at this exact moment, while state is not yet synchronized!!!
+	script.on_event(defines.events.on_tick, nil) -- undefine itself
+end)
+
+script.on_event(defines.events.on_force_created, function (event)
+	utils.on_force_created(event.force)
+	cache_force(event.force.name, event.force)
+end)
+
+-- handle global tech reset
+script.on_event(defines.events.on_force_reset, function (event)
+	cached_force_technology[event.force.name] = nil
+	cache_force(event.force.name, event.force)
+end)
+
+--handle technology bonuses reapply by some other script
+script.on_event(defines.events.on_technology_effects_reset, function (event)
+	cached_force_technology[event.force.name] = nil
+	cache_force(event.force.name, event.force)
+end)
+
+-- handle force merge (or force remove disguised as merge)
+script.on_event(defines.events.on_forces_merged, function (event)
+	cached_force_technology[event.source_name] = nil
+	cache_force(event.destination.name, event.destination)
+end)
+
+-- see https://lua-api.factorio.com/stable/concepts/TechnologyModifier.html
+local research_effect_type_handlers = { }
+research_effect_type_handlers["ammo-damage"] = function (effect, force)
+	local ammo_category_name = effect.ammo_category
+	if valid_ammo_category(ammo_category_name) then
+		cached_force_technology[force.name].ammo_category_damage_multiplier[ammo_category_name] = 1.0 + force.get_ammo_damage_modifier(ammo_category_name)
+	end
+end
+research_effect_type_handlers["turret-attack"] = function (effect, force)
+	local turret_id = effect.turret_id
+
+	local turret_prototype = supported_entity_prototypes[turret_id]
+
+	if is_turret_supported(turret_id, turret_prototype) then
+		cached_force_technology[force.name].turret_damage_multiplier[turret_id] = 1.0 + force.get_turret_attack_modifier(turret_id)
+	end
+end
+research_effect_type_handlers["artillery-range"] = nil -- not supported, but left for the future
+
+script.on_event(defines.events.on_research_finished, function (event)
+	for _, effect in ipairs(event.research.prototype.effects) do
+		local handler = research_effect_type_handlers[effect.type]
+		if handler then
+			handler(effect, event.research.force)
+		end
+	end
+end)
+
+script.on_event(defines.events.on_research_reversed, function (event)
+	for _, effect in ipairs(event.research.prototype.effects) do
+		local handler = research_effect_type_handlers[effect.type]
+		if handler then
+			handler(effect, event.research.force)
+		end
+	end
+end)
+
 --#endregion

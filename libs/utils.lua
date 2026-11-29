@@ -92,11 +92,12 @@ function beshineis_missy_tracers_utils_obj.generate_tracer_name(ammo_prototype_n
 end
 
 ---@param tracers table<string, table<string, string>>
----@param ammo_prototype_name string?
+---@param ammo_prototype_name string? easier to filter here, than from the callsite
 ---@param source_type AmmoSourceType
 ---@return string
 function beshineis_missy_tracers_utils_obj.match_best_tracer(tracers, ammo_prototype_name, source_type)
-	local tracer_name = tracers and ammo_prototype_name and tracers[ammo_prototype_name] and (tracers[ammo_prototype_name][source_type] or tracers[ammo_prototype_name]["default"])
+	local tracer_map = tracers and ammo_prototype_name and tracers[ammo_prototype_name]
+	local tracer_name = tracer_map and (tracer_map[source_type] or tracer_map["default"])
 	if not tracer_name then
 		error(string.format("No tracer was defined for ammo=\"%s\" with source_type=\"%s\".", ammo_prototype_name, source_type))
 	end
