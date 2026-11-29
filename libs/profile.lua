@@ -70,39 +70,51 @@ local statistics_on_prepare = statistics_on_prepare_
 ---@overload fun(profile_name:string, profile:LuaProfiler)
 local statistics_on_stop = statistics_on_stop_
 
+---@type string?
+local category = nil
+
+---@param category_name string?
+local function active_category_(category_name)
+	category = category_name
+end
+
 ---@param profile_name string
 local function prepare_profile_(profile_name)
 	local profile = helpers.create_profiler(true)
-	beshineis_profile_obj.profiles[profile_name] = profile
-	statistics_on_prepare(profile_name, profile)
+	local full_profile_name = (category and (category .. profile_name)) or profile_name
+	beshineis_profile_obj.profiles[full_profile_name] = profile
+	statistics_on_prepare(full_profile_name, profile)
 end
 
 ---@param profile_name string
 local function start_profile_(profile_name)
 	local profile = helpers.create_profiler()
-	beshineis_profile_obj.profiles[profile_name] = profile
+	local full_profile_name = (category and (category .. profile_name)) or profile_name
+	beshineis_profile_obj.profiles[full_profile_name] = profile
 end
 
 ---@param profile_name string
 local function stop_profile_(profile_name)
-	local profile = beshineis_profile_obj.profiles[profile_name]
+	local full_profile_name = (category and (category .. profile_name)) or profile_name
+	local profile = beshineis_profile_obj.profiles[full_profile_name]
 	if profile then
-		beshineis_profile_obj.profiles[profile_name].stop()
-		statistics_on_stop(profile_name, profile)
+		beshineis_profile_obj.profiles[full_profile_name].stop()
+		statistics_on_stop(full_profile_name, profile)
 	end
 end
 
 ---@param profile_name string
 ---@param description string?
 local function print_profile_(profile_name, description)
-	local profile = beshineis_profile_obj.profiles[profile_name]
+	local full_profile_name = (category and (category .. profile_name)) or profile_name
+	local profile = beshineis_profile_obj.profiles[full_profile_name]
 	if profile then
 		if description then
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", profile_name, "] ", description, " ", profile})
+			log({"", "[", full_profile_name, "] ", description, " ", profile})
 		else
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", profile_name, "] ", profile})
+			log({"", "[", full_profile_name, "] ", profile})
 		end
 	end
 end
@@ -110,57 +122,48 @@ end
 ---@param profile_name string
 ---@param description string?
 local function print_profile_game_(profile_name, description)
-	local profile = beshineis_profile_obj.profiles[profile_name]
+	local full_profile_name = (category and (category .. profile_name)) or profile_name
+	local profile = beshineis_profile_obj.profiles[full_profile_name]
 	if profile then
 		if description then
 			---@diagnostic disable-next-line: assign-type-mismatch
-			game.print({"", "[", MOD_NAME, "][", profile_name, "] ", description, " ", profile}, { sound = defines.print_sound.never })
+			game.print({"", "[", MOD_NAME, "][", full_profile_name, "] ", description, " ", profile}, { sound = defines.print_sound.never })
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", profile_name, "] ", description, " ", profile})
+			log({"", "[", full_profile_name, "] ", description, " ", profile})
 		else
 			---@diagnostic disable-next-line: assign-type-mismatch
-			game.print({"", "[", MOD_NAME, "][", profile_name, "] ", profile}, { sound = defines.print_sound.never })
+			game.print({"", "[", MOD_NAME, "][", full_profile_name, "] ", profile}, { sound = defines.print_sound.never })
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", profile_name, "] ", profile})
+			log({"", "[", full_profile_name, "] ", profile})
 		end
 	end
 end
 
 ---@param profile_name string
 local function print_statistics_(profile_name)
-	local stat = beshineis_profile_obj.statistics[profile_name]
+	local full_profile_name = (category and (category .. profile_name)) or profile_name
+	local stat = beshineis_profile_obj.statistics[full_profile_name]
 	if stat then
 		local average_profiler = helpers.create_profiler(true)
 		average_profiler.add(stat.total)
 		average_profiler.divide(stat.intervals)
 		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
+		log({"", "[", full_profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
 	end
 end
 
 ---@param profile_name string
 local function print_statistics_game_(profile_name)
-	local stat = beshineis_profile_obj.statistics[profile_name]
+	local full_profile_name = (category and (category .. profile_name)) or profile_name
+	local stat = beshineis_profile_obj.statistics[full_profile_name]
 	if stat then
 		local average_profiler = helpers.create_profiler(true)
 		average_profiler.add(stat.total)
 		average_profiler.divide(stat.intervals)
 		---@diagnostic disable-next-line: assign-type-mismatch
-		game.print({"", "[", MOD_NAME, "][", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total}, { sound = defines.print_sound.never })
+		game.print({"", "[", MOD_NAME, "][", full_profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total}, { sound = defines.print_sound.never })
 		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
-	end
-end
-
----@param profile_name string
-local function print_statistics_(profile_name)
-	local stat = beshineis_profile_obj.statistics[profile_name]
-	if stat then
-		local average_profiler = helpers.create_profiler(true)
-		average_profiler.add(stat.total)
-		average_profiler.divide(stat.intervals)
-		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
+		log({"", "[", full_profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
 	end
 end
 
@@ -213,6 +216,9 @@ function beshineis_profile_obj.reset()
 	apply_setting_stats()
 end
 
+
+---@overload fun(category_name:string?)
+beshineis_profile_obj.active_category = noop
 ---@overload fun(profile_name:string)
 beshineis_profile_obj.prepare_profile = noop
 ---@overload fun(profile_name:string)
@@ -227,6 +233,7 @@ beshineis_profile_obj.print_statistics = noop
 beshineis_profile_obj.print_all_statistics = noop0
 
 function beshineis_profile_obj.enable_profiles()
+	beshineis_profile_obj.active_category = active_category_
 	beshineis_profile_obj.prepare_profile = prepare_profile_
 	beshineis_profile_obj.start_profile = start_profile_
 	beshineis_profile_obj.stop_profile = stop_profile_
@@ -260,6 +267,7 @@ function beshineis_profile_obj.disable_statistics()
 end
 
 function beshineis_profile_obj.disable_profiles()
+	beshineis_profile_obj.active_category = noop
 	beshineis_profile_obj.prepare_profile = noop
 	beshineis_profile_obj.start_profile = noop
 	beshineis_profile_obj.stop_profile = noop
