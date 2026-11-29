@@ -183,10 +183,11 @@ I'm not happy with the data structure, so it is subject to change and won't be d
 * Add third mode of operation - codename [Redacted]. It will create more prototypes, but should be practically without events at runtime. (Only callbacks for events that require entity swapping)
 
 # TOTHINK:
-* Cache calculations per entity (turrets don't change ammo often, target also tends to be the same for at least a few shots, so we can cache it, and recalculate only necessary logic)
+* [IN PROGRESS] Cache calculations per entity (turrets don't change ammo often, target also tends to be the same for at least a few shots, so we can cache it, and recalculate only necessary logic). Seems to be at least 10x better than 'naive' Lua scripting. (From 0.5ms per turret to 0.08ms, and 2/3 of that cost is for the cache access and projectile creation; in theory, it could be lowered to ~0.05ms)
 * Simplify logic for non-observed turrets? (No player can see it, so we can 'pretend' that projectiles were shot, rather than calculating them explicitly) May create 'an observer' effect changing effectiveness of turrets depending of being observed or not.
 
 # Known issues
+* [WONT FIX] Menu simulations are broken. Game bypasses all runtime logic introduced by other mods, only the simulation's very own runtime logic is executed.
 * Misaligned projectiles - figuring out how to properly set up projectile creation properties. Default source position seems to be not exactly correct.
 * Misaligned 'miss' effects - if nothing was hit, the bullet will 'explode' 1-2 tiles farther, then at the actual hit position, giving the wrong expectation of range.
 * Missing some documentation on overridable mod-data (`entity_configuration_overrides`)
