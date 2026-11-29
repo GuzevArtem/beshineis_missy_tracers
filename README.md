@@ -38,7 +38,7 @@ TBD
 # Other mods compatibility
 Should be compatible with most existing mods, except mods that do the same thing. Should not crash, but may not work as expected.
 
-###Potential conflicts:
+### Potential conflicts:
 #### In all modes of operation:
 - Mods that change ammo_type.target_type, since it's a necessary setting for proper animations and targeting
 - Mods that REPLACE target_deliveries.target_effects, it may overwrite changes made by this one
