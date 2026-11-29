@@ -14,6 +14,9 @@ local PROFILE_ENABLED_SETTING_NAME = MOD_NAME_RAW .. "--profile_enabled"
 local PROFILE_STATISTICS_SETTING_NAME = MOD_NAME_RAW .. "--profile_stats"
 local PROFILE_PRINT_TO_GAME_SETTING_NAME = MOD_NAME_RAW .. "--profile_print_chat"
 
+local function noop0()
+end
+
 ---@param string string
 ---@param string2 string?
 local function noop(string, string2)
@@ -149,6 +152,40 @@ local function print_statistics_game_(profile_name)
 	end
 end
 
+---@param profile_name string
+local function print_statistics_(profile_name)
+	local stat = beshineis_profile_obj.statistics[profile_name]
+	if stat then
+		local average_profiler = helpers.create_profiler(true)
+		average_profiler.add(stat.total)
+		average_profiler.divide(stat.intervals)
+		---@diagnostic disable-next-line: assign-type-mismatch
+		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
+	end
+end
+
+local function print_all_statistics_()
+	for profile_name, stat in pairs(beshineis_profile_obj.statistics) do
+		local average_profiler = helpers.create_profiler(true)
+		average_profiler.add(stat.total)
+		average_profiler.divide(stat.intervals)
+		---@diagnostic disable-next-line: assign-type-mismatch
+		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
+	end
+end
+
+local function print_all_statistics_game_()
+	for profile_name, stat in pairs(beshineis_profile_obj.statistics) do
+		local average_profiler = helpers.create_profiler(true)
+		average_profiler.add(stat.total)
+		average_profiler.divide(stat.intervals)
+		---@diagnostic disable-next-line: assign-type-mismatch
+		game.print({"", "[", MOD_NAME, "][", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total}, { sound = defines.print_sound.never })
+		---@diagnostic disable-next-line: assign-type-mismatch
+		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
+	end
+end
+
 local function apply_setting_enabled()
 	if settings.global[PROFILE_ENABLED_SETTING_NAME].value then
 		beshineis_profile_obj.enable_profiles()
@@ -186,6 +223,8 @@ beshineis_profile_obj.stop_profile = noop
 beshineis_profile_obj.print_profile = noop
 ---@overload fun(profile_name:string)
 beshineis_profile_obj.print_statistics = noop
+---@type function
+beshineis_profile_obj.print_all_statistics = noop0
 
 function beshineis_profile_obj.enable_profiles()
 	beshineis_profile_obj.prepare_profile = prepare_profile_
@@ -204,19 +243,20 @@ function beshineis_profile_obj.enable_statistics()
 	statistics_on_stop = statistics_on_stop_
 	if helpers.stage == "runtime" and settings.global[PROFILE_PRINT_TO_GAME_SETTING_NAME].value then
 		beshineis_profile_obj.print_statistics = print_statistics_game_
+		beshineis_profile_obj.print_all_statistics = print_all_statistics_game_
 	else
 		beshineis_profile_obj.print_statistics = print_statistics_
+		beshineis_profile_obj.print_all_statistics = print_all_statistics_
 	end
 end
 
 function beshineis_profile_obj.disable_statistics()
 	statistics_on_prepare = noop_profile
 	statistics_on_stop = noop_profile
-	if helpers.stage == "runtime" then
-		beshineis_profile_obj.print_statistics = noop
-	else
-		beshineis_profile_obj.print_statistics = noop
-	end
+	beshineis_profile_obj.print_statistics = noop
+	beshineis_profile_obj.print_all_statistics = noop0
+
+	beshineis_profile_obj.statistics = {}
 end
 
 function beshineis_profile_obj.disable_profiles()
@@ -224,10 +264,9 @@ function beshineis_profile_obj.disable_profiles()
 	beshineis_profile_obj.start_profile = noop
 	beshineis_profile_obj.stop_profile = noop
 	beshineis_profile_obj.print_profile = noop
-	beshineis_profile_obj.print_statistics = noop
+	beshineis_profile_obj.disable_statistics()
 
 	beshineis_profile_obj.profiles = {}
-	beshineis_profile_obj.statistics = {}
 end
 
 ---@type table<string, function>
