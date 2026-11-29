@@ -1,3 +1,7 @@
+--localized description placeholders are a mess
+---@diagnostic disable: assign-type-mismatch, missing-fields
+require("libs/profile")
+
 data:extend({
 -- hidden settings first
 	{
