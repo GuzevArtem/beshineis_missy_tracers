@@ -96,10 +96,10 @@ local function print_profile_(profile_name, description)
 	if profile then
 		if description then
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", MOD_NAME, "][", profile_name, "] ", description, " ", profile})
+			log({"", "[", profile_name, "] ", description, " ", profile})
 		else
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", MOD_NAME, "][", profile_name, "] ", profile})
+			log({"", "[", profile_name, "] ", profile})
 		end
 	end
 end
@@ -113,12 +113,12 @@ local function print_profile_game_(profile_name, description)
 			---@diagnostic disable-next-line: assign-type-mismatch
 			game.print({"", "[", MOD_NAME, "][", profile_name, "] ", description, " ", profile}, { sound = defines.print_sound.never })
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", MOD_NAME, "][", profile_name, "] ", description, " ", profile})
+			log({"", "[", profile_name, "] ", description, " ", profile})
 		else
 			---@diagnostic disable-next-line: assign-type-mismatch
 			game.print({"", "[", MOD_NAME, "][", profile_name, "] ", profile}, { sound = defines.print_sound.never })
 			---@diagnostic disable-next-line: assign-type-mismatch
-			log({"", "[", MOD_NAME, "][", profile_name, "] ", profile})
+			log({"", "[", profile_name, "] ", profile})
 		end
 	end
 end
@@ -131,7 +131,7 @@ local function print_statistics_(profile_name)
 		average_profiler.add(stat.total)
 		average_profiler.divide(stat.intervals)
 		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", MOD_NAME, "][", profile_name, "] Invocations ", tostring(stat.intervals)," Total ", stat.total, " Average", average_profiler})
+		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
 	end
 end
 
@@ -143,9 +143,9 @@ local function print_statistics_game_(profile_name)
 		average_profiler.add(stat.total)
 		average_profiler.divide(stat.intervals)
 		---@diagnostic disable-next-line: assign-type-mismatch
-		game.print({"", "[", MOD_NAME, "][", profile_name, "] Invocations ", tostring(stat.intervals)," Total ", stat.total, " Average", average_profiler}, { sound = defines.print_sound.never })
+		game.print({"", "[", MOD_NAME, "][", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total}, { sound = defines.print_sound.never })
 		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", MOD_NAME, "][", profile_name, "] Invocations ", tostring(stat.intervals)," Total ", stat.total, " Average", average_profiler})
+		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
 	end
 end
 
