@@ -288,7 +288,10 @@ function beshineis_profile_obj.on_runtime_mod_setting_changed(event)
 	if not event.mod_name == MOD_NAME_RAW then
 		return
 	end
-	setting_change_handlers[event.setting]()
+	local handler = setting_change_handlers[event.setting]
+	if handler then
+		handler()
+	end
 end
 
 if helpers.stage == "settings" then
