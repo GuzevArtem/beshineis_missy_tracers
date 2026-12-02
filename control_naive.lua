@@ -467,7 +467,6 @@ local function process_event(event)
 	}
 
 	debug_draw_circle(shooter, shooter.position, { r = 0, g = 0, b = 255}, true, 0.15)
-	debug_draw_circle(shooter, shooter.position, { r = 0, g = 0, b = 255}, true, 0.15)
 	debug_draw_circle(shooter, event.source_position, { r = 255, g = 0, b = 255}, true, 0.15)
 	debug_draw_circle(shooter, end_pos, { r = 255, g = 0, b = 0}, true, 0.15)
 	debug_draw_line(shooter, spawn_pos, end_pos, { r = 255, g = 255, b = 0})
