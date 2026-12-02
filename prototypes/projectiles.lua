@@ -18,12 +18,14 @@ local direct_action_additional_delivery = {
 				entity_name = "visual-tracer-explosion-hit-normal", -- may be overriden by archetype
 				tile_collision_mask = {layers={water_tile=true}},
 				offsets = { { 0, 1 } }, -- offset explosion center closer to actual hit position. ABSOLUTE! NOT RELATIVE TO PROJECTILE
+				only_when_visible = true
 			},
 			{
 				type = "create-entity",
 				entity_name = "water-splash",
 				tile_collision_mask = {layers={ground_tile=true}},
 				offsets = { { 0, 1 } }, -- offset splash center closer to actual hit position. ABSOLUTE! NOT RELATIVE TO PROJECTILE
+				only_when_visible = true
 			}
 		},
 	}
@@ -186,6 +188,7 @@ local function populate_tracers_per_ammo_type(ammo_prototype_name, ammo_types, a
 			action_deliveries.source_effects = nil
 
 			-- stealing action
+			---@diagnostic disable-next-line: assign-type-mismatch
 			tracer_prototype.action[#tracer_prototype.action + 1] = action
 
 			::next_action::
