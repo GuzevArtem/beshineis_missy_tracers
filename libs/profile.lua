@@ -17,7 +17,7 @@ local PROFILE_PRINT_TO_GAME_SETTING_NAME = MOD_NAME_RAW .. "--profile_print_chat
 local function noop0()
 end
 
----@param string string
+---@param string string|string[]
 ---@param string2 string?
 local function noop(string, string2)
 end
@@ -78,28 +78,40 @@ local function active_category_(category_name)
 	category = category_name
 end
 
----@param profile_name string
+---@param profile_name string|string[]
 local function prepare_profile_(profile_name)
-	local profile = helpers.create_profiler(true)
-	local full_profile_name = (category and (category .. profile_name)) or profile_name
-	beshineis_profile_obj.profiles[full_profile_name] = profile
-	statistics_on_prepare(full_profile_name, profile)
+	local profile_names = (profile_name[1] and profile_name) or {profile_name}
+	---@diagnostic disable-next-line: param-type-mismatch
+	for _, name in ipairs(profile_names) do
+		local profile = helpers.create_profiler(true)
+		local full_profile_name = (category and (category .. name)) or name
+		beshineis_profile_obj.profiles[full_profile_name] = profile
+		statistics_on_prepare(full_profile_name, profile)
+	end
 end
 
----@param profile_name string
+---@param profile_name string|string[]
 local function start_profile_(profile_name)
-	local profile = helpers.create_profiler()
-	local full_profile_name = (category and (category .. profile_name)) or profile_name
-	beshineis_profile_obj.profiles[full_profile_name] = profile
+	local profile_names = (profile_name[1] and profile_name) or {profile_name}
+	---@diagnostic disable-next-line: param-type-mismatch
+	for _, name in ipairs(profile_names) do
+		local profile = helpers.create_profiler()
+		local full_profile_name = (category and (category .. name)) or name
+		beshineis_profile_obj.profiles[full_profile_name] = profile
+	end
 end
 
----@param profile_name string
+---@param profile_name string|string[]
 local function stop_profile_(profile_name)
-	local full_profile_name = (category and (category .. profile_name)) or profile_name
-	local profile = beshineis_profile_obj.profiles[full_profile_name]
-	if profile then
-		beshineis_profile_obj.profiles[full_profile_name].stop()
-		statistics_on_stop(full_profile_name, profile)
+	local profile_names = (profile_name[1] and profile_name) or {profile_name}
+	---@diagnostic disable-next-line: param-type-mismatch
+	for _, name in ipairs(profile_names) do
+		local full_profile_name = (category and (category .. name)) or name
+		local profile = beshineis_profile_obj.profiles[full_profile_name]
+		if profile then
+			beshineis_profile_obj.profiles[full_profile_name].stop()
+			statistics_on_stop(full_profile_name, profile)
+		end
 	end
 end
 
@@ -219,11 +231,11 @@ end
 
 ---@overload fun(category_name:string?)
 beshineis_profile_obj.active_category = noop
----@overload fun(profile_name:string)
+---@overload fun(profile_name:string|string[])
 beshineis_profile_obj.prepare_profile = noop
----@overload fun(profile_name:string)
+---@overload fun(profile_name:string|string[])
 beshineis_profile_obj.start_profile = noop
----@overload fun(profile_name:string)
+---@overload fun(profile_name:string|string[])
 beshineis_profile_obj.stop_profile = noop
 ---@overload fun(profile_name:string, description:string?)
 beshineis_profile_obj.print_profile = noop
