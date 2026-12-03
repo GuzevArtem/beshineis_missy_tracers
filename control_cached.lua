@@ -383,7 +383,7 @@ local function process_turret_event(event)
 
 	profile.start_profile("cache_access_force_profiler") -- <0.004ms - negligible
 	local force = turret.force
-	local force_technology_cache = cached_force_technology[force.name] -- TODO: use IDS as lookup instead? Store name just as additional parameter for debug?
+	local force_technology_cache = cached_force_safe(force)
 	local base_damage_modifiers = {
 		damage_modifier = turret_prototype_cache.damage_multiplier * turret_quality_cache.damage_multiplier * ammo_damage_multiplier
 			* force_technology_cache.ammo_category_damage_multiplier[ammo_cache.category] -- TODO: remove lookup? Cache in turret entity?
@@ -440,7 +440,7 @@ local function process_player_event(event)
 
 	profile.start_profile("cache_access_force_profiler") -- ~0.004ms - negligible
 	local force = player.force
-	local force_technology_cache = cached_force_technology[force.name] -- TODO: use IDS as lookup instead? Store name just as additional parameter for debug?
+	local force_technology_cache = cached_force_safe(force)
 	local base_damage_modifiers = {
 		damage_modifier = gun_quality_cache.damage_multiplier * ammo_damage_multiplier
 			* force_technology_cache.ammo_category_damage_multiplier[ammo_cache.category] -- TODO: remove lookup? Cache in turret entity?
@@ -535,7 +535,7 @@ local function process_vehicle_event(event)
 
 	profile.start_profile("cache_access_force_profiler") -- ~0.004ms - negligible
 	local force = shooter.force
-	local force_technology_cache = cached_force_technology[force.name] -- TODO: use IDS as lookup instead? Store name just as additional parameter for debug?
+	local force_technology_cache = cached_force_safe(force)
 	local base_damage_modifiers = {
 		damage_modifier = vehicle_quality_cache.damage_multiplier * ammo_damage_multiplier
 			* force_technology_cache.ammo_category_damage_multiplier[ammo_cache.category] -- TODO: remove lookup? Cache in turret entity?

@@ -102,8 +102,23 @@ do
 	local force_technology_element = {}
 end
 
+storage.cached_force_technology = storage.cached_force_technology or {}
+
 ---@type table<ForceID, ForceTechnologyCacheElement>
-cached_force_technology = {}
+local cached_force_technology = storage.cached_force_technology
+
+function cached_force_safe(force)
+	local cached = cached_force_technology[force.name]
+	if cached then
+		return cached
+	end
+	local force_loading_time = helpers.create_profiler()
+	cache_force(force.name, force)
+	force_loading_time.stop()
+	---@diagnostic disable-next-line: assign-type-mismatch
+	game.print({"", "[", MOD_NAME, "] Unknown force \"", force.name, "\" was detected. Caching took ", force_loading_time }, { sound = defines.print_sound.use_player_settings })
+	return cached_force_technology[force.name]
+end
 
 do
 	---@class AmmoTypeCacheElement
@@ -436,7 +451,7 @@ function cache_prototypes(on_init)
 
 		profiler.stop()
 		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", MOD_NAME, "] Cached ", tostring(cached_ammo_count), " ammo, ", tostring(cached_handheld_count), " handheld types in: ", profiler})
+		log({"", "[", MOD_NAME, "] Cached ", tostring(cached_ammo_count), " ammo, ", tostring(cached_handheld_count), " handheld types ", profiler})
 	end
 
 	do -- turrets and vehicles
@@ -471,28 +486,24 @@ function cache_prototypes(on_init)
 
 		profiler.stop()
 		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", MOD_NAME, "] Cached ", tostring(cached_turrets_count), " turret, ", tostring(cached_vehicles_count), " vehicle types in: ", profiler})
+		log({"", "[", MOD_NAME, "] Cached ", tostring(cached_turrets_count), " turret, ", tostring(cached_vehicles_count), " vehicle types ", profiler})
 	end
 
 	do -- force (technologies)
 		local profiler = helpers.create_profiler()
 		local forces_count = 0
 		if on_init then
-			if not storage.cached_force_technology then
-				storage.cached_force_technology = {}
-			end
 			for name, force in pairs(game.forces) do
 				cache_force(name, force)
 				forces_count = forces_count + 1
 			end
 		else
-			cached_force_technology = storage.cached_force_technology
 			forces_count = table_size(cached_force_technology)
 		end
 
 		profiler.stop()
 		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", MOD_NAME, "] Cached ", tostring(forces_count), " forces types in: ", profiler})
+		log({"", "[", MOD_NAME, "] Cached ", tostring(forces_count), " forces types ", profiler})
 	end
 end
 --#endregion
@@ -546,7 +557,7 @@ local research_effect_type_handlers = { }
 research_effect_type_handlers["ammo-damage"] = function (effect, force)
 	local ammo_category_name = effect.ammo_category
 	if valid_ammo_category(ammo_category_name) then
-		cached_force_technology[force.name].ammo_category_damage_multiplier[ammo_category_name] = 1.0 + force.get_ammo_damage_modifier(ammo_category_name)
+		cached_force_safe(force).ammo_category_damage_multiplier[ammo_category_name] = 1.0 + force.get_ammo_damage_modifier(ammo_category_name)
 	end
 end
 research_effect_type_handlers["turret-attack"] = function (effect, force)
@@ -555,7 +566,7 @@ research_effect_type_handlers["turret-attack"] = function (effect, force)
 	local turret_prototype = supported_entity_prototypes[turret_id]
 
 	if is_turret_supported(turret_id, turret_prototype) then
-		cached_force_technology[force.name].turret_damage_multiplier[turret_id] = 1.0 + force.get_turret_attack_modifier(turret_id)
+		cached_force_safe(force).turret_damage_multiplier[turret_id] = 1.0 + force.get_turret_attack_modifier(turret_id)
 	end
 end
 research_effect_type_handlers["artillery-range"] = nil -- not supported, but left for the future
