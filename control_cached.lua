@@ -14,7 +14,7 @@ end
 
 local prediction_overshoot_ticks = tonumber(settings.startup["beshineis_missy_tracers--prediction_overshoot_ticks"].value) or 0
 local directional_snapping_radius = tonumber(settings.startup["beshineis_missy_tracers--directional_snapping_radius"].value) or 0
---- @type "directional"|"entity_leading"|"entity"|"vanilla"
+--- @type "directional"|"entity_leading"|"entity"
 local player_targeting = tostring(settings.startup["beshineis_missy_tracers--player_targeting"].value) or "directional"
 --[[ One day this setting will be runtime
 local per_player_targeting_setting_map = {
@@ -30,15 +30,13 @@ local registered_tracers = (prototypes.mod_data["beshineis_missy_tracers--mod_da
 --#endregion
 
 --#region debug helpers
-local DEBUG = false
-
 ---@param position ScriptRenderTarget
 ---@param color Color
 ---@param solid boolean|nil
 ---@param size double|nil in tiles
 ---@param thickness double|nil only if not solid, in pixels
-local function debug_draw_circle(reference_entity, position, color, solid, size, thickness)
-	if DEBUG and position then
+local function debug_draw_circle_(reference_entity, position, color, solid, size, thickness)
+	if position then
 		rendering.draw_circle{
 			color = color, -- {r = 1, g = 0, b = 0, a = 0.8}
 			radius = size or 1, -- tiles
@@ -51,12 +49,13 @@ local function debug_draw_circle(reference_entity, position, color, solid, size,
 		}
 	end
 end
+---@param reference_entity LuaEntity
 ---@param start ScriptRenderTarget
 ---@param finish ScriptRenderTarget
 ---@param color Color
 ---@param thickness double|nil only if not solid, in pixels
-local function debug_draw_line(reference_entity, start, finish, color, thickness)
-	if DEBUG and start and finish then
+local function debug_draw_line_(reference_entity, start, finish, color, thickness)
+	if start and finish then
 		rendering.draw_line{
 			color = color, -- {r = 1, g = 0, b = 0, a = 0.8}
 			from = start,
@@ -69,6 +68,32 @@ local function debug_draw_line(reference_entity, start, finish, color, thickness
 		}
 	end
 end
+
+local function noop(...) end
+
+local DEBUG = (settings.global["beshineis_missy_tracers--debug"] or { value = false}).value
+---@overload fun(reference_entity:LuaEntity, position:ScriptRenderTarget, color:Color, solid:boolean|nil, size:double|nil, thickness:double|nil)
+local debug_draw_circle = (DEBUG and debug_draw_circle_) or noop
+---@overload fun(reference_entity:LuaEntity, start:ScriptRenderTarget, finish:ScriptRenderTarget, color:Color, thickness:double|nil)
+local debug_draw_line = (DEBUG and debug_draw_line_) or noop
+
+local function on_runtime_mod_setting_changed(event)
+	---@diagnostic disable-next-line: cast-local-type
+	DEBUG = (settings.global["beshineis_missy_tracers--debug"] or { value = false}).value
+	debug_draw_circle = (DEBUG and debug_draw_circle_) or noop
+	debug_draw_line = (DEBUG and debug_draw_line_) or noop
+end
+
+local old_handler = script.get_event_handler(defines.events.on_runtime_mod_setting_changed)
+if old_handler then
+	script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+		old_handler(event)
+		on_runtime_mod_setting_changed(event)
+	end)
+else
+	script.on_event(defines.events.on_runtime_mod_setting_changed, on_runtime_mod_setting_changed)
+end
+
 --#endregion
 
 --[[
@@ -84,7 +109,7 @@ Range&damage could be calculated beforehand
 If entity shoots more than ones per tick - we could skip target_pick and prediction
 
 Events that should be tracked:
-research completed - to update bonus range/damage values
+[DONE] research completed - to update bonus range/damage values
 inventory_changed/on_player_dropped_item_into_entity/on_player_gun_inventory_changed - change projectile/ammo and all relevant things
 entity_build/created/placed/on_trigger_created_entity/script_raised_built - to put into table
 entity destroy/die/script_raised_destroy - to remove from table
@@ -278,6 +303,7 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 	]]--
 	local shot_direction = get_direction_to_target(entity_position, target_pos)
 	local projectile_speed = entity_configuration.projectile_speed
+	local max_range
 
 	profile.start_profile("deviation_profiler") -- <0.01ms - negligible
 	do -- actual deviation
@@ -285,6 +311,7 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 		local angle_devialtion = entity_configuration.angle_deviation * entity_quality_cache.deviation_coef
 		local speed_deviation = entity_configuration.projectile_speed_deviaton
 		shot_direction, range, projectile_speed = apply_deviation(shot_direction, range, projectile_speed, range_deviation, angle_devialtion, speed_deviation)
+		max_range = range * (1 + range_deviation)
 	end
 	profile.stop_profile("deviation_profiler")
 
@@ -292,20 +319,26 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 	local tracer = entity_configuration.projectile_override.tracer_name or utils.match_best_tracer(registered_tracers, ammo_name, ammo_source_type_map[entity.type])
 	profile.stop_profile("tracer_lookup_profiler")
 
-	profile.start_profile("spawn_profiler") -- ~0.02ms - fixed costs
 	local end_pos = {
 		x = entity_position.x + shot_direction.x * range,
 		y = entity_position.y + shot_direction.y * range,
 	}
 
+	debug_draw_circle(entity, entity.position, { r = 0, g = 0, b = 255}, true, 0.15)
+	debug_draw_circle(entity, start_pos, { r = 255, g = 0, b = 255}, true, 0.15)
+	debug_draw_circle(entity, end_pos, { r = 255, g = 0, b = 0}, true, 0.15)
+	debug_draw_line(entity, start_pos, end_pos, { r = 255, g = 255, b = 0})
+
+	profile.start_profile("spawn_profiler") -- ~0.02ms - fixed costs
 	entity.surface.create_entity{
 			name = tracer,
 			position = start_pos,
 			force = entity.force,
 			source = entity,
-			target = end_pos,
+			cause = entity,
+			target = end_pos, -- NOT ENTITY BY DESIGN
 			speed = projectile_speed,
-			max_range = range,
+			max_range = max_range,
 			base_damage_modifiers = base_damage_modifiers,
 			-- May conflit with other mods :(
 			bonus_damage_modifiers = {}
@@ -316,14 +349,9 @@ end
 ---@param event EventData.on_script_trigger_effect
 local function process_turret_event(event)
 	profile.active_category("turret-")
-	profile.prepare_profile("cache_access_profiler")
-	profile.prepare_profile("cache_access_ammo_profiler")
-	profile.prepare_profile("cache_access_turret_profiler")
-	profile.prepare_profile("cache_access_force_profiler")
-	profile.prepare_profile("prediction_profiler")
-	profile.prepare_profile("deviation_profiler")
-	profile.prepare_profile("tracer_lookup_profiler")
-	profile.prepare_profile("spawn_profiler")
+	profile.prepare_profile{"cache_access_profiler", "cache_access_ammo_profiler", "cache_access_turret_profiler",
+							"cache_access_force_profiler", "prediction_profiler",
+							"deviation_profiler", "tracer_lookup_profiler", "spawn_profiler"}
 	profile.start_profile("total_profiler")
 
 	if not event.effect_id or event.effect_id ~= "beshineis_missy_tracers--spawn-bullet-projectile" then
@@ -379,15 +407,9 @@ end
 ---@param event EventData.on_script_trigger_effect
 local function process_player_event(event)
 	profile.active_category("player-")
-	profile.prepare_profile("cache_access_profiler")
-	profile.prepare_profile("cache_access_ammo_profiler")
-	profile.prepare_profile("cache_access_player_profiler")
-	profile.prepare_profile("cache_access_force_profiler")
-	profile.prepare_profile("pick_target_profiler")
-	profile.prepare_profile("prediction_profiler")
-	profile.prepare_profile("deviation_profiler")
-	profile.prepare_profile("tracer_lookup_profiler")
-	profile.prepare_profile("spawn_profiler")
+	profile.prepare_profile{"cache_access_profiler", "cache_access_ammo_profiler", "cache_access_player_profiler",
+							"cache_access_force_profiler", "pick_target_profiler", "prediction_profiler",
+							"deviation_profiler", "tracer_lookup_profiler", "spawn_profiler"}
 	profile.start_profile("total_profiler") -- ~0.11ms
 
 	if not event.effect_id or event.effect_id ~= "beshineis_missy_tracers--spawn-bullet-projectile" then
@@ -437,13 +459,13 @@ local function process_player_event(event)
 	---@type LuaEntity?
 	local target_entity = nil
 	local target_pos = shooting_state.position
-	if player_targeting ~= "vanilla" and player_targeting ~= "entity" then
+	if player_targeting ~= "entity" then
 		target_pos, target_entity = pick_nearest_target(player, range)
 	end
 	profile.stop_profile("pick_target_profiler")
 
 	profile.start_profile("prediction_profiler") -- ~0.001ms for "lua" + "direction"/"entity" targeting, ~0.007ms for others
-	if target_entity and (player_targeting == "vanilla" or player_targeting == "entity_leading" or mode_of_operation == "unified") then
+	if target_entity and (player_targeting == "entity_leading" or mode_of_operation == "unified") then
 		target_pos = predict_target_position(target_entity, player.position, gun_configuration.projectile_speed)
 	end
 	profile.stop_profile("prediction_profiler")
@@ -455,6 +477,12 @@ local function process_player_event(event)
 	profile.active_category(nil)
 end
 
+
+script.on_nth_tick(1000, function (p1)
+	-- do not store too many data
+	profile.reset()
+end)
+
 script.on_nth_tick(240, function (p1)
 	profile.print_all_statistics()
 end)
@@ -462,16 +490,9 @@ end)
 ---@param event EventData.on_script_trigger_effect
 local function process_vehicle_event(event)
 	profile.active_category("vehicle-")
-	profile.prepare_profile("cache_access_profiler")
-	profile.prepare_profile("cache_access_ammo_profiler")
-	profile.prepare_profile("cache_access_gun_profiler")
-	profile.prepare_profile("cache_access_vehicle_profiler")
-	profile.prepare_profile("cache_access_force_profiler")
-	profile.prepare_profile("pick_target_profiler")
-	profile.prepare_profile("prediction_profiler")
-	profile.prepare_profile("deviation_profiler")
-	profile.prepare_profile("tracer_lookup_profiler")
-	profile.prepare_profile("spawn_profiler")
+	profile.prepare_profile{"cache_access_profiler", "cache_access_ammo_profiler", "cache_access_gun_profiler",
+							"cache_access_vehicle_profiler", "cache_access_force_profiler", "pick_target_profiler", "prediction_profiler",
+							"deviation_profiler", "tracer_lookup_profiler", "spawn_profiler"}
 	profile.start_profile("total_profiler")
 
 	if not event.effect_id or event.effect_id ~= "beshineis_missy_tracers--spawn-bullet-projectile" then
@@ -536,14 +557,14 @@ local function process_vehicle_event(event)
 	---@type LuaEntity?
 	local target_entity = nil
 	local target_pos = shooting_state.position
-	if player_targeting ~= "vanilla" and player_targeting ~= "entity" then
+	if player_targeting ~= "entity" then
 		target_pos, target_entity = pick_nearest_target(shooter, range, vehicle)
 	end
 
 	profile.stop_profile("pick_target_profiler")
 
 	profile.start_profile("prediction_profiler") -- ~0.001ms for "lua" + "direction"/"entity" targeting, ~0.007ms for others
-	if target_entity and (player_targeting == "vanilla" or player_targeting == "entity_leading" or mode_of_operation == "unified") then
+	if target_entity and (player_targeting == "entity_leading" or mode_of_operation == "unified") then
 		target_pos = predict_target_position(target_entity, vehicle.position, gun_configuration.projectile_speed)
 	end
 	profile.stop_profile("prediction_profiler")
@@ -583,3 +604,31 @@ script.on_event("beshineis_missy_tracers_spawn_bullet_projectile_event_player", 
 script.on_event("beshineis_missy_tracers_spawn_bullet_projectile_event_vehicle", process_vehicle_event)
 
 --#endregion
+--[[
++ need events:
+on_player_dropped_item_into_entity
+on_player_gun_inventory_changed
+on_player_ammo_inventory_changed
+
+script.on_event(defines.events.on_built_entity, add_entity_to_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.on_robot_built_entity, add_entity_to_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.on_space_platform_built_entity, add_entity_to_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.script_raised_built, add_entity_to_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.script_raised_revive, add_entity_to_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+
+script.on_event(defines.events.on_player_mined_entity, remove_entity_from_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.on_robot_mined_entity, remove_entity_from_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.on_space_platform_mined_entity, remove_entity_from_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.on_entity_died, remove_entity_from_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+script.on_event(defines.events.script_raised_destroy, remove_entity_from_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
+]]--
+
+--[[
+script.on_event(defines.events.on_entity_damaged, function(event)
+  local entity = event.entity
+  local exact_damage = event.final_damage_amount
+  local raw_damage = event.original_damage_amount
+
+  game.print(entity.name .. " took " .. exact_damage .. " damage (raw: " .. raw_damage .. ") from (".. ((event.cause and event.cause.name) or "..." ) ..")", { sound = defines.print_sound.never })
+end)
+]]--

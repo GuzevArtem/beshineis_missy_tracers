@@ -9,7 +9,7 @@ if mode_of_operation ~= "projectile_spawner" then
 	return
 end
 
---- @type "directional"|"entity_leading"|"entity"|"vanilla"
+--- @type "directional"|"entity_leading"|"entity"
 local player_targeting = tostring(settings.startup["beshineis_missy_tracers--player_targeting"].value) or "directional"
 --[[ One day this setting will be runtime
 local per_player_targeting_setting_map = {
@@ -253,7 +253,7 @@ local function calculate_target_pos(event, shooter, start_pos, projectile_speed,
 	--end
 
 	local target_pos = (target_entity and target_entity.position) or shooting_position or event.target_position
-	if not target_pos or player_targeting == "vanilla" or player_targeting == "entity" or mode_of_operation == "unified" then
+	if not target_pos or player_targeting == "entity" or mode_of_operation == "unified" then
 		-- no prediction
 		return target_pos
 	end
@@ -341,7 +341,7 @@ local function process_event(event)
 			end
 
 			target_pos = shooter.shooting_state.position
-			if player_targeting ~= "vanilla" and player_targeting ~= "entity" then
+			if player_targeting ~= "entity" then
 				-- attempt prediction for vehicle
 				target_pos = calculate_target_pos(event, shooter, start_pos, cfg.projectile_speed) or target_pos
 			end
@@ -356,13 +356,11 @@ local function process_event(event)
 			if shooting_character then
 				target_pos = shooting_character.shooting_state.position
 
-				if player_targeting ~= "vanilla" then
-					-- attempt prediction for vehicle
-					target_pos = calculate_target_pos(event, shooting_character, start_pos, cfg.projectile_speed, max_range) or target_pos
-				end
+				-- attempt prediction for vehicle
+				target_pos = calculate_target_pos(event, shooting_character, start_pos, cfg.projectile_speed, max_range) or target_pos
 
 				-- bandage fix: turret is not rotating toward cursor location, so we can force its rotation while shooting (event is already shared)
-				if player_targeting ~= "vanilla" then
+				do
 					local dx = target_pos.x - start_pos.x
 					local dy = target_pos.y - start_pos.y
 					-- atan2(dx, -dy) aligns 0 radians with North and increases clockwise

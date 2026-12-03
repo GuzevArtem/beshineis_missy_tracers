@@ -100,7 +100,7 @@ local default_projectile_prototype = {
         layers = { object = true, player = true, trigger_target = true, train = true}, -- will contain flying=true if relevant collision layer exists
         not_colliding_with_itself = true
     },
-    direction_only = true,
+    direction_only = (settings.startup["beshineis_missy_tracers--mode_of_operation"].value == "unified"),
     piercing_damage = 0, -- will be set from archetype (if present) or generated for 'piercing' ammo
     acceleration = tonumber(settings.startup["beshineis_missy_tracers--acceleration"].value) or 0,
     animation = {
@@ -173,14 +173,14 @@ I'm not happy with the data structure, so it is subject to change and won't be d
 
 # TODO
 * Replace thumbnail with a unique one
-* Redraw/extend library of tracers. (Currently missing blue-plutonium and purple-tungsten variations from common mods)
+* Redraw/extend library of tracers. (Too dim to be distinguished)
 * Handle character/characters' guns explicitly - give them suitable defaults, so the player won't shoot from their stomach.
 
 # Wishlist
 * Find a way to make player_targeting "runtime-per-player" setting, keeping turrets(vehicles?) as startup.
 * Support skins, in the way that projectile spawn position could/will be adjusted for skins with gun location that differs from vanilla
 * Create satelite mod(s), that exposes individual configurations. Only these satellite mods will handle modded entities explicitly, but those mods require a settings generator of some kind. (As in Better Planets). Mods needed for: tracer settings per ammo; projectile/shell/deviation settings per gun(including vehicle gun's)/turret/armor(or 'naked' engineer)
-* Add third mode of operation - codename [Redacted]. It will create more prototypes, but should be practically without events at runtime. (Only callbacks for events that require entity swapping)
+* Add third mode of operation - codename \[Redacted]. It will create more prototypes, but should be practically without events at runtime. (Only callbacks for events that require entity swapping)
 
 # TOTHINK:
 * [IN PROGRESS] Cache calculations per entity (turrets don't change ammo often, target also tends to be the same for at least a few shots, so we can cache it, and recalculate only necessary logic). Seems to be at least 10x better than 'naive' Lua scripting. (From 0.5ms per turret to 0.08ms, and 2/3 of that cost is for the cache access and projectile creation; in theory, it could be lowered to ~0.05ms)
@@ -189,5 +189,4 @@ I'm not happy with the data structure, so it is subject to change and won't be d
 # Known issues
 * [WONT FIX] Menu simulations are broken. Game bypasses all runtime logic introduced by other mods, only the simulation's very own runtime logic is executed.
 * Misaligned projectiles - figuring out how to properly set up projectile creation properties. Default source position seems to be not exactly correct.
-* Misaligned 'miss' effects - if nothing was hit, the bullet will 'explode' 1-2 tiles farther, then at the actual hit position, giving the wrong expectation of range.
 * Missing some documentation on overridable mod-data (`entity_configuration_overrides`)

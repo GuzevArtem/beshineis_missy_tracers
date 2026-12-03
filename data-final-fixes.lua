@@ -184,7 +184,7 @@ prepare_brackets()
 ]]--
 
 --#region startup settings
---- @type "directional"|"entity_leading"|"entity"|"vanilla"
+--- @type "directional"|"entity_leading"|"entity"
 local player_targeting = tostring(settings.startup["beshineis_missy_tracers--player_targeting"].value) or "directional"
 ---@type "unified"|"projectile_spawner"|"hidden_turret"
 local mode_of_operation = tostring(settings.startup["beshineis_missy_tracers--mode_of_operation"].value) or "projectile_spawner"
@@ -419,6 +419,10 @@ local function modify_ammo_per_ammo_type(ammo_type, ammo_name)
 	if mode_of_operation == "unified" then
 		local tracer = utils.generate_tracer_name(ammo_name, ammo_type.source_type or "default")
 		-- NORE: doesn't support quality damage from ammo
+
+		local range_deviation = settings.startup["beshineis_missy_tracers--range_deviation"].value
+		-- max range should be strictly more than expected target range
+		local max_range = settings.startup["beshineis_missy_tracers--minimal_bullet_range"].value * (1 + range_deviation) + 5 -- 5 tiles buffer, just in case
 		projectile_actions = {
 			{
 				type = "direct",
@@ -429,8 +433,8 @@ local function modify_ammo_per_ammo_type(ammo_type, ammo_name)
 					starting_speed = settings.startup["beshineis_missy_tracers--speed"].value,
 					starting_speed_deviation = settings.startup["beshineis_missy_tracers--speed_deviation"].value,
 					angle_deviation = math.rad(tonumber(settings.startup["beshineis_missy_tracers--angle_deviation"].value) or 0),
-					range_deviation = settings.startup["beshineis_missy_tracers--range_deviation"].value,
-					max_range = settings.startup["beshineis_missy_tracers--minimal_bullet_range"].value, -- Overrides max range for all bullets
+					range_deviation = range_deviation,
+					max_range = max_range, -- Overrides max range for all bullets
 				},
 			}
 		}
@@ -536,23 +540,16 @@ local function modify_ammo(ammo)
 		local found_turret_ammo_type = false
 		local last_default_ammo_type_copy = nil
 		for _, ammo_type in ipairs(ammo.ammo_type) do
+			-- TOTHINK: flags to disable modifications per source_type
 			if ammo_type.source_type == "turret" then
 				found_turret_ammo_type = true
 				turret_ammo_types[#turret_ammo_types + 1] = ammo_type
 			elseif ammo_type.source_type == "player" then
 				found_player_ammo_type = true
 				player_ammo_types[#player_ammo_types + 1] = ammo_type
-				if player_targeting == "vanilla" then
-					-- do not modify vanilla targeting
-					goto next_ammo_type
-				end
 			elseif ammo_type.source_type == "vehicle" then
 				found_vehicle_ammo_type = true
 				vehicle_ammo_types[#vehicle_ammo_types + 1] = ammo_type
-				if player_targeting == "vanilla" then
-					-- do not modify vanilla targeting
-					goto next_ammo_type
-				end
 			else--[[if ammo_type.source_type == "default" then]]--
 				default_ammo_types[#default_ammo_types + 1] = ammo_type
 				last_default_ammo_type_copy = table.deepcopy(ammo_type)
@@ -590,20 +587,13 @@ local function modify_ammo(ammo)
 			ammo.ammo_type.source_type = "default"
 		end
 
+			-- TOTHINK: flags to disable modifications per source_type
 		if ammo.ammo_type.source_type == "turret" then
 			turret_ammo_types[#turret_ammo_types + 1] = ammo.ammo_type
 		elseif ammo.ammo_type.source_type == "vehicle" then
 			vehicle_ammo_types[#vehicle_ammo_types + 1] = ammo.ammo_type
-			if player_targeting == "vanilla" then
-				-- do not modify vanilla targeting
-				goto skip_player_targeting_modifications
-			end
 		elseif ammo.ammo_type.source_type == "player" then
 			player_ammo_types[#player_ammo_types + 1] = ammo.ammo_type
-			if player_targeting == "vanilla" then
-				-- do not modify vanilla targeting
-				goto skip_player_targeting_modifications
-			end
 		elseif ammo.ammo_type.source_type == "default" then
 			default_ammo_types[#default_ammo_types + 1] = ammo.ammo_type
 			do -- force non default
@@ -624,14 +614,11 @@ local function modify_ammo(ammo)
 				new_vehicle_ammo_type.source_type = "vehicle"
 				vehicle_ammo_types[#vehicle_ammo_types + 1] = new_vehicle_ammo_type
 				created_ammo_types[#created_ammo_types + 1] = new_vehicle_ammo_type
-				if player_targeting == "vanilla" then
-					-- skipping vehicle and player
-					modify_ammo_per_ammo_type(new_turret_ammo_type, ammo.name)
-				else
-					modify_ammo_per_ammo_type(new_turret_ammo_type, ammo.name)
-					modify_ammo_per_ammo_type(new_player_ammo_type, ammo.name)
-					modify_ammo_per_ammo_type(new_vehicle_ammo_type, ammo.name)
-				end
+
+				-- TOTHINK: flags to disable modifications per source_type
+				modify_ammo_per_ammo_type(new_turret_ammo_type, ammo.name)
+				modify_ammo_per_ammo_type(new_player_ammo_type, ammo.name)
+				modify_ammo_per_ammo_type(new_vehicle_ammo_type, ammo.name)
 			end
 			--default will be modified below
 		end
@@ -803,14 +790,12 @@ do
 		end
 	end
 
-	-- TODO: logic below affects all guns, including vehicle ones
-	if player_targeting ~= "vanilla" then
-		if player_targeting ~= "entity_leading" then
-			for _, gun in pairs(data.raw["gun"]) do
-				if gun.attack_parameters and gun.attack_parameters.ammo_category == "bullet" then
-					gun.attack_parameters.lead_target_for_projectile_speed = leading_configuration.projectile_speed
-					gun.attack_parameters.lead_target_for_projectile_delay = leading_configuration.ticks_ahead
-				end
+	-- logic below affects all guns, including vehicle ones
+	if player_targeting ~= "entity_leading" then
+		for _, gun in pairs(data.raw["gun"]) do
+			if gun.attack_parameters and gun.attack_parameters.ammo_category == "bullet" then
+				gun.attack_parameters.lead_target_for_projectile_speed = leading_configuration.projectile_speed
+				gun.attack_parameters.lead_target_for_projectile_delay = leading_configuration.ticks_ahead
 			end
 		end
 	end

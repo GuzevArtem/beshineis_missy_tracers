@@ -136,8 +136,7 @@ data:extend({
 		allowed_values = {
 			"directional",
 			"entity_leading",
-			"entity",
-			"vanilla"
+			"entity"
 		},
 		order = "s08",
 		localised_description = {
@@ -240,6 +239,16 @@ data:extend({
 		default_value = 75,
 		maximum_value = 100,
 		order = "r3p",
+	},
+
+
+	{
+		type = "bool-setting",
+		name = "beshineis_missy_tracers--debug",
+		localised_name = "Debug",
+		setting_type = "runtime-global",
+		default_value = false,
+		order = "zzz-debug",
 	},
 
 })

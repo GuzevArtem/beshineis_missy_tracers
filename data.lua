@@ -12,12 +12,12 @@ do -- projectile configurations
 		hit_at_collision_position = true,
 		height = 1,
 		force_condition = "not-same",--"not-friend",--
-		collision_box = { { -0.45 * projectile_collision_scale, -0.3}, { 0.45 * projectile_collision_scale + 0.5, 0.3} },
+		collision_box = { { -0.45 * projectile_collision_scale, -0.3}, { 0.45 * projectile_collision_scale, 0.3} },
 		hit_collision_mask = {
 			layers = utils.projectile_collision_mask,
 			not_colliding_with_itself = true
 		},
-		direction_only = true,
+		direction_only = (settings.startup["beshineis_missy_tracers--mode_of_operation"].value == "unified"),
 		piercing_damage = 0,
 		acceleration = tonumber(settings.startup["beshineis_missy_tracers--acceleration"].value) or 0,
 		animation = {

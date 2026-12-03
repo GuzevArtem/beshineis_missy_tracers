@@ -17,14 +17,16 @@ local direct_action_additional_delivery = {
 				type = "create-entity",
 				entity_name = "visual-tracer-explosion-hit-normal", -- may be overriden by archetype
 				tile_collision_mask = {layers={water_tile=true}},
-				offsets = { { 0, 1 } }, -- offset explosion center closer to actual hit position. ABSOLUTE! NOT RELATIVE TO PROJECTILE
+				-- projectile has offset from collision. { 0, 1 } moves explosion location into true collision hit location
+				offsets = { { 0, 0 } }, -- offset explosion center closer to actual hit position. ABSOLUTE! NOT RELATIVE TO PROJECTILE
 				only_when_visible = true
 			},
 			{
 				type = "create-entity",
 				entity_name = "water-splash",
 				tile_collision_mask = {layers={ground_tile=true}},
-				offsets = { { 0, 1 } }, -- offset splash center closer to actual hit position. ABSOLUTE! NOT RELATIVE TO PROJECTILE
+				-- projectile has offset from collision. { 0, 1 } moves splash location into true collision hit location
+				offsets = { { 0, 0 } }, -- offset splash center closer to actual hit position. ABSOLUTE! NOT RELATIVE TO PROJECTILE
 				only_when_visible = true
 			}
 		},
