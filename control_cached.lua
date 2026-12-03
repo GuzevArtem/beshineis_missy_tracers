@@ -73,16 +73,32 @@ local function noop(...) end
 
 local DEBUG = (settings.global["beshineis_missy_tracers--debug"] or { value = false}).value
 ---@overload fun(reference_entity:LuaEntity, position:ScriptRenderTarget, color:Color, solid:boolean|nil, size:double|nil, thickness:double|nil)
-local debug_draw_circle = (DEBUG and debug_draw_circle_) or noop
+local debug_draw_circle = debug_draw_circle_
 ---@overload fun(reference_entity:LuaEntity, start:ScriptRenderTarget, finish:ScriptRenderTarget, color:Color, thickness:double|nil)
-local debug_draw_line = (DEBUG and debug_draw_line_) or noop
+local debug_draw_line = debug_draw_line_
 
 local function on_runtime_mod_setting_changed(event)
 	---@diagnostic disable-next-line: cast-local-type
 	DEBUG = (settings.global["beshineis_missy_tracers--debug"] or { value = false}).value
 	debug_draw_circle = (DEBUG and debug_draw_circle_) or noop
 	debug_draw_line = (DEBUG and debug_draw_line_) or noop
+
+	if DEBUG then
+		script.on_nth_tick(1000, function (p1)
+			-- do not store too many data
+			profile.reset()
+		end)
+
+		script.on_nth_tick(240, function (p1)
+			profile.print_all_statistics()
+		end)
+	else
+		script.on_nth_tick(1000, nil)
+		script.on_nth_tick(240, nil)
+	end
 end
+
+on_runtime_mod_setting_changed(nil)
 
 local old_handler = script.get_event_handler(defines.events.on_runtime_mod_setting_changed)
 if old_handler then
@@ -172,7 +188,14 @@ local function predict_target_position(target_entity, start_pos, projectile_spee
 	-- assuming that projectile doesn't inherit shooters speed
 	if projectile_speed and projectile_speed > 0 then
 		-- apply prediction
-		local target_vel = target_entity.speed or 0
+		local target_vel = (target_entity.type == "character" and ((target_entity.walking_state.walking and target_entity.character_running_speed) or 0)) -- 0 is true in Lua
+							or (target_entity.train and (target_entity.train.speed or 0))
+							or (target_entity.commandable and
+								((target_entity.commandable.moving_state ~= defines.moving_state.stuck and target_entity.commandable.moving_state ~= defines.moving_state.stale and target_entity.effective_speed) or 0)
+							)
+							or target_entity.effective_speed or target_entity.speed or 0 -- order matters!
+		-- apply stickers
+		target_vel = target_vel * (target_entity.sticker_vehicle_modifiers and target_entity.sticker_vehicle_modifiers.speed_modifier or 1)
 		local target_dir = target_entity.orientation -- rotation value [0, 1), 0 - north, 0.25 - east, 0.5 - south, 0.75 - west
 
 		-- Simple linear velocity vector approximation TODO: build lookup table? (actual orientation is limited anyway)
@@ -324,6 +347,7 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 		y = entity_position.y + shot_direction.y * range,
 	}
 
+	debug_draw_circle(entity, target_pos, { r = 0, g = 255, b = 0}, true, 0.15)
 	debug_draw_circle(entity, entity.position, { r = 0, g = 0, b = 255}, true, 0.15)
 	debug_draw_circle(entity, start_pos, { r = 255, g = 0, b = 255}, true, 0.15)
 	debug_draw_circle(entity, end_pos, { r = 255, g = 0, b = 0}, true, 0.15)
@@ -476,16 +500,6 @@ local function process_player_event(event)
 	profile.stop_profile("total_profiler")
 	profile.active_category(nil)
 end
-
-
-script.on_nth_tick(1000, function (p1)
-	-- do not store too many data
-	profile.reset()
-end)
-
-script.on_nth_tick(240, function (p1)
-	profile.print_all_statistics()
-end)
 
 ---@param event EventData.on_script_trigger_effect
 local function process_vehicle_event(event)
