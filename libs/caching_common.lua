@@ -112,6 +112,13 @@ function cached_force_safe(force)
 	if cached then
 		return cached
 	end
+	-- There is a bug somewhere, storage is populated - local reference is not
+	cached_force_technology = storage.cached_force_technology
+	cached = cached_force_technology[force.name]
+	if cached then
+		return cached
+	end
+
 	local force_loading_time = helpers.create_profiler()
 	cache_force(force.name, force)
 	force_loading_time.stop()
@@ -500,6 +507,8 @@ function cache_prototypes(on_init)
 		else
 			forces_count = table_size(cached_force_technology)
 		end
+		-- update local reference
+		cached_force_technology = storage.cached_force_technology
 
 		profiler.stop()
 		---@diagnostic disable-next-line: assign-type-mismatch
