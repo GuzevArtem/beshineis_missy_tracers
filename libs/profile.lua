@@ -83,8 +83,8 @@ local function prepare_profile_(profile_name)
 	local profile_names = (profile_name[1] and profile_name) or {profile_name}
 	---@diagnostic disable-next-line: param-type-mismatch
 	for _, name in ipairs(profile_names) do
-		local profile = helpers.create_profiler(true)
 		local full_profile_name = (category and (category .. name)) or name
+		local profile = beshineis_profile_obj.profiles[full_profile_name] or helpers.create_profiler(true)
 		beshineis_profile_obj.profiles[full_profile_name] = profile
 		statistics_on_prepare(full_profile_name, profile)
 	end
@@ -95,9 +95,10 @@ local function start_profile_(profile_name)
 	local profile_names = (profile_name[1] and profile_name) or {profile_name}
 	---@diagnostic disable-next-line: param-type-mismatch
 	for _, name in ipairs(profile_names) do
-		local profile = helpers.create_profiler()
 		local full_profile_name = (category and (category .. name)) or name
+		local profile = beshineis_profile_obj.profiles[full_profile_name] or helpers.create_profiler(true)
 		beshineis_profile_obj.profiles[full_profile_name] = profile
+		profile.reset()
 	end
 end
 
@@ -260,6 +261,18 @@ end
 function beshineis_profile_obj.enable_statistics()
 	statistics_on_prepare = statistics_on_prepare_
 	statistics_on_stop = statistics_on_stop_
+
+	if helpers.stage == "runtime" then
+		script.on_nth_tick(1000, function (p1)
+			-- do not store too many data
+			beshineis_profile_obj.reset()
+		end)
+
+		script.on_nth_tick(240, function (p1)
+			beshineis_profile_obj.print_all_statistics()
+		end)
+	end
+
 	if helpers.stage == "runtime" and settings.global[PROFILE_PRINT_TO_GAME_SETTING_NAME].value then
 		beshineis_profile_obj.print_statistics = print_statistics_game_
 		beshineis_profile_obj.print_all_statistics = print_all_statistics_game_
@@ -276,6 +289,10 @@ function beshineis_profile_obj.disable_statistics()
 	beshineis_profile_obj.print_all_statistics = noop0
 
 	beshineis_profile_obj.statistics = {}
+	if helpers.stage == "runtime" then
+		script.on_nth_tick(1000, nil)
+		script.on_nth_tick(240, nil)
+	end
 end
 
 function beshineis_profile_obj.disable_profiles()
