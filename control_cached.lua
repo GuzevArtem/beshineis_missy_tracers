@@ -82,20 +82,6 @@ local function on_runtime_mod_setting_changed(event)
 	DEBUG = (settings.global["beshineis_missy_tracers--debug"] or { value = false}).value
 	debug_draw_circle = (DEBUG and debug_draw_circle_) or noop
 	debug_draw_line = (DEBUG and debug_draw_line_) or noop
-
-	if DEBUG then
-		script.on_nth_tick(1000, function (p1)
-			-- do not store too many data
-			profile.reset()
-		end)
-
-		script.on_nth_tick(240, function (p1)
-			profile.print_all_statistics()
-		end)
-	else
-		script.on_nth_tick(1000, nil)
-		script.on_nth_tick(240, nil)
-	end
 end
 
 on_runtime_mod_setting_changed(nil)
@@ -149,6 +135,76 @@ local function get_direction_to_target(start_pos, target_pos)
 	return { x = dx/dist, y = dy/dist}
 end
 
+-- Works good enough
+local command_type_speed_modifier = {}
+command_type_speed_modifier[defines.command.attack] = 1
+command_type_speed_modifier[defines.command.go_to_location] = 1 -- potentially go to attack at full speed
+command_type_speed_modifier[defines.command.compound] = 1 -- nested list of commands, don't bother to actually check
+command_type_speed_modifier[defines.command.group] = 1 -- must pick from group, usually much slower
+command_type_speed_modifier[defines.command.attack_area] = 1
+command_type_speed_modifier[defines.command.wander] = 0.25
+command_type_speed_modifier[defines.command.build_base] = 0.5
+command_type_speed_modifier[defines.command.flee] = 1 -- running away, should be a full speed
+command_type_speed_modifier[defines.command.stop] = 0
+
+--[[
+-- complex version, too minor benefits to bother
+local command_type_speed_modifier = {}
+command_type_speed_modifier[defines.command.attack] = 1			-- 1+
+command_type_speed_modifier[defines.command.go_to_location] = 1 -- 2 potentially go to attack at full speed
+command_type_speed_modifier[defines.command.compound] = 1 		-- 3 nested list of commands, don't bother to actually check
+command_type_speed_modifier[defines.command.group] = 1 			-- 4 must pick from group
+command_type_speed_modifier[defines.command.attack_area] = 1	-- 5+
+command_type_speed_modifier[defines.command.wander] = 0.25		-- 6+
+command_type_speed_modifier[defines.command.build_base] = 0.5	-- 7
+command_type_speed_modifier[defines.command.flee] = 1 			-- 8 running away, should be a full speed
+command_type_speed_modifier[defines.command.stop] = 0			-- 9
+command_type_speed_modifier[10] = 1
+
+local group_state_speed_modifier = {}
+group_state_speed_modifier[defines.group_state.gathering] 				= 0.05 -- they still moving a little
+group_state_speed_modifier[defines.group_state.moving] 					= 1
+group_state_speed_modifier[defines.group_state.attacking_distraction] 	= 1
+group_state_speed_modifier[defines.group_state.attacking_target] 		= 1
+group_state_speed_modifier[defines.group_state.finished] 				= 0 -- should not be observed
+group_state_speed_modifier[defines.group_state.pathfinding] 			= 0
+group_state_speed_modifier[defines.group_state.wander_in_group] 		= 0.15 -- wandering within group radius
+
+
+local moving_state_modifier = {}
+moving_state_modifier[defines.moving_state.stale] = 0
+moving_state_modifier[defines.moving_state.moving] = 1
+moving_state_modifier[defines.moving_state.adaptive] = 0.5
+moving_state_modifier[defines.moving_state.stuck] = 0
+
+local command_type_speed_handler = {}
+command_type_speed_handler[defines.command.attack] 			= function (commandable) return moving_state_modifier[commandable.moving_state] end
+command_type_speed_handler[defines.command.go_to_location]	= function (commandable) return moving_state_modifier[commandable.moving_state] end
+command_type_speed_handler[defines.command.compound]		= function (commandable) return moving_state_modifier[commandable.moving_state] * command_type_speed_modifier[commandable.command.commands[1].type] end
+command_type_speed_handler[defines.command.group]	 		= function (commandable)
+	local group = commandable.parent_group
+	return (group and group.has_command and (moving_state_modifier[group.moving_state] * group_state_speed_modifier[group.state])) or moving_state_modifier[commandable.moving_state]
+end
+command_type_speed_handler[defines.command.attack_area]		= function (commandable) return moving_state_modifier[commandable.moving_state] end
+command_type_speed_handler[defines.command.wander]			= function (commandable) return moving_state_modifier[commandable.moving_state] * 0.25 end -- not the best approximation
+command_type_speed_handler[defines.command.build_base] 		= function (commandable) return moving_state_modifier[commandable.moving_state] * 0.5 end
+command_type_speed_handler[defines.command.flee]			= function (commandable) return moving_state_modifier[commandable.moving_state] end
+command_type_speed_handler[defines.command.stop]			= function (commandable) return 0 end
+command_type_speed_handler[10] = function (commandable) return 1 end
+
+local command_names = {}
+command_names[defines.command.attack] = "attack"
+command_names[defines.command.go_to_location] = "go_to_location"
+command_names[defines.command.compound] = "compound"
+command_names[defines.command.group] = "group"
+command_names[defines.command.attack_area] = "attack_area"
+command_names[defines.command.wander] = "wander"
+command_names[defines.command.build_base] = "build_base"
+command_names[defines.command.flee] = "flee"
+command_names[defines.command.stop] = "stop"
+command_names[10] = "MISSING"
+]]--
+
 --- calculates deviated shot_direction and range
 ---@param shot_direction MapPosition
 ---@param range double
@@ -187,15 +243,19 @@ local function predict_target_position(target_entity, start_pos, projectile_spee
 	local target_pos = target_entity.position
 	-- assuming that projectile doesn't inherit shooters speed
 	if projectile_speed and projectile_speed > 0 then
+		local commandable = target_entity.commandable
 		-- apply prediction
 		local target_vel = (target_entity.type == "character" and ((target_entity.walking_state.walking and target_entity.character_running_speed) or 0)) -- 0 is true in Lua
-							or (target_entity.train and (target_entity.train.speed or 0))
-							or (target_entity.commandable and
-								((target_entity.commandable.moving_state ~= defines.moving_state.stuck and target_entity.commandable.moving_state ~= defines.moving_state.stale and target_entity.effective_speed) or 0)
+							or (target_entity.train and (target_entity.train.speed or 0)) -- trains are special
+							or (commandable and -- do we moving at all
+								((commandable.moving_state ~= defines.moving_state.stuck and commandable.moving_state ~= defines.moving_state.stale and target_entity.effective_speed) or 0)
 							)
 							or target_entity.effective_speed or target_entity.speed or 0 -- order matters!
+		-- CHEAT: guess slowdown modifier for commandable entities
+		local commandable_multiplier = (commandable and commandable.command and commandable.command.type and command_type_speed_modifier[commandable.command.type]) or 1
+		target_vel = target_vel * commandable_multiplier
 		-- apply stickers
-		target_vel = target_vel * (target_entity.sticker_vehicle_modifiers and target_entity.sticker_vehicle_modifiers.speed_modifier or 1)
+		target_vel = target_vel * ((target_entity.sticker_vehicle_modifiers and target_entity.sticker_vehicle_modifiers.speed_modifier) or 1)
 		local target_dir = target_entity.orientation -- rotation value [0, 1), 0 - north, 0.25 - east, 0.5 - south, 0.75 - west
 
 		-- Simple linear velocity vector approximation TODO: build lookup table? (actual orientation is limited anyway)
@@ -318,6 +378,7 @@ end
 ---@param entity_quality_cache QualityCacheElement
 ---@param ammo_name string?
 local function process_event_common(entity, start_pos, target_pos, range, base_damage_modifiers, entity_configuration, entity_quality_cache, ammo_name)
+	profile.start_profile("deviation_profiler") -- <0.01ms - negligible
 	local entity_position = entity.position
 	--[[
 		IMPORTANT: we are calculating as if bullets is fired for center of turret
@@ -328,7 +389,6 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 	local projectile_speed = entity_configuration.projectile_speed
 	local max_range
 
-	profile.start_profile("deviation_profiler") -- <0.01ms - negligible
 	do -- actual deviation
 		local range_deviation = entity_configuration.range_deviation * entity_quality_cache.deviation_coef
 		local angle_devialtion = entity_configuration.angle_deviation * entity_quality_cache.deviation_coef
@@ -347,11 +407,13 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 		y = entity_position.y + shot_direction.y * range,
 	}
 
+	profile.start_profile("debug_draws")
 	debug_draw_circle(entity, target_pos, { r = 0, g = 255, b = 0}, true, 0.15)
 	debug_draw_circle(entity, entity.position, { r = 0, g = 0, b = 255}, true, 0.15)
 	debug_draw_circle(entity, start_pos, { r = 255, g = 0, b = 255}, true, 0.15)
 	debug_draw_circle(entity, end_pos, { r = 255, g = 0, b = 0}, true, 0.15)
 	debug_draw_line(entity, start_pos, end_pos, { r = 255, g = 255, b = 0})
+	profile.stop_profile("debug_draws")
 
 	profile.start_profile("spawn_profiler") -- ~0.02ms - fixed costs
 	entity.surface.create_entity{
@@ -374,7 +436,7 @@ end
 local function process_turret_event(event)
 	profile.active_category("turret-")
 	profile.prepare_profile{"cache_access_profiler", "cache_access_ammo_profiler", "cache_access_turret_profiler",
-							"cache_access_force_profiler", "prediction_profiler",
+							"cache_access_force_profiler", "prediction_profiler", "debug_draws",
 							"deviation_profiler", "tracer_lookup_profiler", "spawn_profiler"}
 	profile.start_profile("total_profiler")
 
@@ -432,7 +494,7 @@ end
 local function process_player_event(event)
 	profile.active_category("player-")
 	profile.prepare_profile{"cache_access_profiler", "cache_access_ammo_profiler", "cache_access_player_profiler",
-							"cache_access_force_profiler", "pick_target_profiler", "prediction_profiler",
+							"cache_access_force_profiler", "pick_target_profiler", "prediction_profiler", "debug_draws",
 							"deviation_profiler", "tracer_lookup_profiler", "spawn_profiler"}
 	profile.start_profile("total_profiler") -- ~0.11ms
 
@@ -505,7 +567,7 @@ end
 local function process_vehicle_event(event)
 	profile.active_category("vehicle-")
 	profile.prepare_profile{"cache_access_profiler", "cache_access_ammo_profiler", "cache_access_gun_profiler",
-							"cache_access_vehicle_profiler", "cache_access_force_profiler", "pick_target_profiler", "prediction_profiler",
+							"cache_access_vehicle_profiler", "cache_access_force_profiler", "pick_target_profiler", "prediction_profiler", "debug_draws",
 							"deviation_profiler", "tracer_lookup_profiler", "spawn_profiler"}
 	profile.start_profile("total_profiler")
 
