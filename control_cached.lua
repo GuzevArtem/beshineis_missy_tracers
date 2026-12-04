@@ -250,7 +250,7 @@ local function predict_target_position(target_entity, start_pos, projectile_spee
 		-- for general unit (aka biter) just do some guesing based on AI state
 		local target_vel = (target_entity.type == "character" and ((target_entity.walking_state.walking and target_entity.character_running_speed) or 0)) -- 0 is true in Lua
 							or (target_entity.train and (target_entity.train.speed or 0)) -- trains are special
-							or (target_entity.segmented_unit and (target_entity.segmented_unit.target_speed or 0))
+							or ((target_entity.type == "segment" or target_entity.type == "segmented-unit") and ((target_entity.segmented_unit and target_entity.segmented_unit.target_speed) or 0))
 							or (commandable and -- do we moving at all
 								((commandable.moving_state ~= defines.moving_state.stuck and commandable.moving_state ~= defines.moving_state.stale and target_entity.effective_speed) or 0)
 							)
