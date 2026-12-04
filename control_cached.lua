@@ -245,8 +245,12 @@ local function predict_target_position(target_entity, start_pos, projectile_spee
 	if projectile_speed and projectile_speed > 0 then
 		local commandable = target_entity.commandable
 		-- apply prediction
+		-- speed is a fake value, and API never exposes actual speed of the general unit, only maximum possible
+		-- but for character, train, segmented unit we can read close enough exact value
+		-- for general unit (aka biter) just do some guesing based on AI state
 		local target_vel = (target_entity.type == "character" and ((target_entity.walking_state.walking and target_entity.character_running_speed) or 0)) -- 0 is true in Lua
 							or (target_entity.train and (target_entity.train.speed or 0)) -- trains are special
+							or (target_entity.segmented_unit and (target_entity.segmented_unit.target_speed or 0))
 							or (commandable and -- do we moving at all
 								((commandable.moving_state ~= defines.moving_state.stuck and commandable.moving_state ~= defines.moving_state.stale and target_entity.effective_speed) or 0)
 							)
