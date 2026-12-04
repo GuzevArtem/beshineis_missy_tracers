@@ -1,5 +1,5 @@
 require("util") -- to initialize default libs properly
-local utils = require("libs/utils")
+local commons = require("libs/commons")
 
 local MOD_NAME_RAW = script.mod_name
 local MOD_NAME = { "mod-name." .. MOD_NAME_RAW }
@@ -89,7 +89,7 @@ end
 
 ---@type table<QualityName, QualityCacheElement>
 cached_quality = {}
-cached_quality[utils.stub_quality] = {
+cached_quality[commons.stub_quality] = {
 	range_multiplier = 1,
 	damage_multiplier = 1,
 	deviation_coef = 1,
@@ -268,10 +268,10 @@ end
 ---@param quality_prototype LuaQualityPrototype
 local function cache_quality(quality_name, quality_prototype)
 	if not cached_quality[quality_name] then
-		cached_quality[quality_name] = table.deepcopy(cached_quality[utils.stub_quality])
+		cached_quality[quality_name] = table.deepcopy(cached_quality[commons.stub_quality])
 	end
 
-	if not utils.using_quality then
+	if not commons.using_quality then
 		return -- all will be stubbed, less branches overall
 	end
 
@@ -426,7 +426,7 @@ end
 ---@param on_init boolean
 function cache_prototypes(on_init)
 	do -- quality
-		if utils.using_quality then
+		if commons.using_quality then
 			for name, prototype in pairs(prototypes.quality) do
 				---@cast prototype LuaQualityPrototype
 				cache_quality(name, prototype)
@@ -533,13 +533,13 @@ end)
 
 -- aka: do once
 script.on_event(defines.events.on_tick, function (event)
-	utils.print_accumulated_errors()
+	commons.print_accumulated_errors()
 	-- DO NOT CACHE PROTOTYPES HERE. Turret/other player may fire at this exact moment, while state is not yet synchronized!!!
 	script.on_event(defines.events.on_tick, nil) -- undefine itself
 end)
 
 script.on_event(defines.events.on_force_created, function (event)
-	utils.on_force_created(event.force)
+	commons.on_force_created(event.force)
 	cache_force(event.force.name, event.force)
 end)
 

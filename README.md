@@ -107,12 +107,12 @@ local default_projectile_prototype = {
         filename = "__beshineis_missy_tracers__/graphics/railgun-beam-yv.png", -- to be replaced from archetype
         priority = "extra-high",
         width = 16,
-        height = utils.projectile_animation_height_px, -- 496
+        height = commons.projectile_animation_height_px, -- 496
         frame_count = 17,
         animation_speed = 1,
         draw_as_glow = true,
         blend_mode = "additive",
-        shift = {0, utils.projectile_animation_shift_y}, -- offset to compensate for trail not yet present on the first frame. In tiles.
+        shift = {0, commons.projectile_animation_shift_y}, -- offset to compensate for trail not yet present on the first frame. In tiles.
         rotate_shift = true, -- since we are compensating for animation offset, we should align it with fire direction
         scale = 1,
     },

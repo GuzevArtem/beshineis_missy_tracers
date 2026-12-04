@@ -1,4 +1,4 @@
-local utils = require("libs/utils")
+local commons = require("libs/commons")
 
 --#region startup settings
 
@@ -138,7 +138,7 @@ local function populate_tracers_per_ammo_type(ammo_prototype_name, ammo_types, a
 	for source_type, ammo_type in pairs(ammo_types) do
 		---@type ProjectilePrototype
 		local tracer_prototype = table.deepcopy(default_projectile_prototype)
-		tracer_prototype.name = utils.generate_tracer_name(ammo_prototype_name, source_type)
+		tracer_prototype.name = commons.generate_tracer_name(ammo_prototype_name, source_type)
 		tracer_prototype.light = archetype.light
 		tracer_prototype.animation.filename = archetype.animation_filename
 

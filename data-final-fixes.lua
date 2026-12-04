@@ -1,5 +1,5 @@
 require("prototypes/projectiles") -- here since we are stealing all target effects that may be added by other mods
-local utils = require("libs/utils")
+local commons = require("libs/commons")
 --local VisualTracerAnim = require("libs/VisualTracerAnim")
 
 --[[
@@ -309,7 +309,7 @@ if mode_of_operation ~= "unified" then
 			end
 		end
 		if not any_found then
-			utils.record_error(string.format("No entity prototypes satisfy pattern \"%s\". Please check setting \"special_entity_deviation_coef\"", entity_name_pattern))
+			commons.record_error(string.format("No entity prototypes satisfy pattern \"%s\". Please check setting \"special_entity_deviation_coef\"", entity_name_pattern))
 		end
 	end
 end
@@ -417,7 +417,7 @@ local function modify_ammo_per_ammo_type(ammo_type, ammo_name)
 	local projectile_actions = {}
 
 	if mode_of_operation == "unified" then
-		local tracer = utils.generate_tracer_name(ammo_name, ammo_type.source_type or "default")
+		local tracer = commons.generate_tracer_name(ammo_name, ammo_type.source_type or "default")
 		-- NORE: doesn't support quality damage from ammo
 
 		local range_deviation = settings.startup["beshineis_missy_tracers--range_deviation"].value
@@ -732,12 +732,12 @@ local function modify_shotguns_pellets ()
 		filename = "__beshineis_missy_tracers__/graphics/railgun-beam-y.png",
 		priority = "extra-high",
 		width = 16,
-		height = utils.projectile_animation_height_px,
+		height = commons.projectile_animation_height_px,
 		frame_count = 17,
 		animation_speed = 1,
 		draw_as_glow = true,
 		blend_mode = "additive",
-		shift = {0, utils.projectile_animation_shift_y*shotgun_scale},
+		shift = {0, commons.projectile_animation_shift_y*shotgun_scale},
 		rotate_shift =true,
 		scale = shotgun_scale,
 		tint = shotgun_tint,

@@ -1,4 +1,4 @@
-local utils = require("libs/utils")
+local commons = require("libs/commons")
 local math2d = require("math2d")
 
 --#region startup configs
@@ -158,19 +158,19 @@ end
 local function get_active_weapon_prototype_with_quality(entity)
 	if ammo_source_type_map[entity.type] == "turret" then
 		-- return turret as is
-		return entity.prototype, (utils.using_quality and entity.quality) or nil, (utils.using_quality and entity.quality.name) or utils.stub_quality
+		return entity.prototype, (commons.using_quality and entity.quality) or nil, (commons.using_quality and entity.quality.name) or commons.stub_quality
 	elseif ammo_source_type_map[entity.type] == "player" then
 		-- characters hold guns with its own quality
 		local gun_inv = entity.get_inventory(defines.inventory.character_guns)
 		if not gun_inv then
-			return nil, nil, utils.stub_quality
+			return nil, nil, commons.stub_quality
 		end
 
 		local gun = gun_inv[entity.selected_gun_index]
-		return gun.prototype, (utils.using_quality and gun.quality) or nil, (utils.using_quality and gun.quality.name) or utils.stub_quality
+		return gun.prototype, (commons.using_quality and gun.quality) or nil, (commons.using_quality and gun.quality.name) or commons.stub_quality
 	elseif ammo_source_type_map[entity.type] == "vehicle" then
 		-- vehicle hold own guns, but quality is stored on vehicle itself
-		return entity.prototype.indexed_guns[entity.selected_gun_index], (utils.using_quality and entity.quality) or nil, (utils.using_quality and entity.quality.name) or utils.stub_quality
+		return entity.prototype.indexed_guns[entity.selected_gun_index], (commons.using_quality and entity.quality) or nil, (commons.using_quality and entity.quality.name) or commons.stub_quality
 	else
 		error("Unexpected ammo source_type \"".. ammo_source_type_map[entity.type] .. "\"")
 	end
@@ -185,7 +185,7 @@ local function get_weapon_range_and_ammo_prototype_and_quality(entity)
 	local base_range = 0.0
 	local prototype, weapon_quality, _ = get_active_weapon_prototype_with_quality(entity)
 	if prototype and prototype.attack_parameters then
-		base_range = prototype.attack_parameters.range * ((utils.using_quality and weapon_quality and weapon_quality.range_multiplier) or 1)
+		base_range = prototype.attack_parameters.range * ((commons.using_quality and weapon_quality and weapon_quality.range_multiplier) or 1)
 	else
 		base_range = minimal_bullet_range
 	end
@@ -220,8 +220,8 @@ local function calculate_target_pos(event, shooter, start_pos, projectile_speed,
 						found = shooter.surface.find_entities_filtered{
 							position = shooter.shooting_state.position,
 							radius = directional_snapping_radius,
-							collision_mask = utils.projectile_collision_mask_inverted,
-							force = utils.get_targetable_forces_for(shooter.force.name),
+							collision_mask = commons.projectile_collision_mask_inverted,
+							force = commons.get_targetable_forces_for(shooter.force.name),
 							limit = 1
 						}
 					end
@@ -229,8 +229,8 @@ local function calculate_target_pos(event, shooter, start_pos, projectile_speed,
 					found = shooter.surface.find_entities_filtered{
 						position = shooter.position,
 						radius = max_search_range,
-						collision_mask = utils.projectile_collision_mask_inverted,
-						force = utils.get_targetable_forces_for(shooter.force.name),
+						collision_mask = commons.projectile_collision_mask_inverted,
+						force = commons.get_targetable_forces_for(shooter.force.name),
 						limit = 1
 					}
 				end
@@ -296,10 +296,10 @@ local function process_event(event)
 	end
 
 	local shooting_entity_name = shooter.name
-	local shooting_entity_quality_name = utils.stub_quality
+	local shooting_entity_quality_name = commons.stub_quality
 	-- if we are in a vehicle, or it is a character - actual shooting entity will be selected gun
 	if ammo_source_type_map[shooter.type] == "turret" then
-		if utils.using_quality then
+		if commons.using_quality then
 			shooting_entity_quality_name = shooter.quality.name
 		end
 	else
@@ -432,8 +432,8 @@ local function process_event(event)
 	end
 
 	-- Deviation calculation
-	local actual_range_deviation = (cfg.range_deviation * utils.deviation_coef_for(shooting_entity_quality_name) ) or 0
-	local actual_angle_deviation = (cfg.angle_deviation * utils.deviation_coef_for(shooting_entity_quality_name) ) or 0
+	local actual_range_deviation = (cfg.range_deviation * commons.deviation_coef_for(shooting_entity_quality_name) ) or 0
+	local actual_angle_deviation = (cfg.angle_deviation * commons.deviation_coef_for(shooting_entity_quality_name) ) or 0
 
 	local range_deviation_coef = 1.0
 
@@ -476,7 +476,7 @@ local function process_event(event)
 	end
 
 	-- not using quality variation of projectile, using instead ammo_quality.default_multiplier as base_damage_modifiers
-	local tracer = cfg.projectile_override.tracer_name or utils.match_best_tracer(registered_tracers, (ammo_prototype and ammo_prototype.name) or nil, ammo_source_type_map[shooter.type])
+	local tracer = cfg.projectile_override.tracer_name or commons.match_best_tracer(registered_tracers, (ammo_prototype and ammo_prototype.name) or nil, ammo_source_type_map[shooter.type])
 
 	local base_damage_modifiers = {
 		damage_modifier = shooter_attack_modifier

@@ -1,7 +1,7 @@
 require("util") -- to initialize default libs properly
 require("libs/caching_common")
 local profile = require("libs/profile")
-local utils = require("libs/utils")
+local commons = require("libs/commons")
 local math2d = require("math2d")
 
 --#region startup configs
@@ -328,8 +328,8 @@ local function pick_nearest_target(player, max_range, vehicle)
 				found = (vehicle or player).surface.find_entities_filtered{
 					position = shooting_state.position,
 					radius = directional_snapping_radius,
-					collision_mask = utils.projectile_collision_mask_inverted,
-					force = utils.get_targetable_forces_for(player.force.name),
+					collision_mask = commons.projectile_collision_mask_inverted,
+					force = commons.get_targetable_forces_for(player.force.name),
 					limit = 1
 				}
 			end
@@ -337,8 +337,8 @@ local function pick_nearest_target(player, max_range, vehicle)
 			found = (vehicle or player).surface.find_entities_filtered{
 				position = (vehicle or player).position,
 				radius = max_range,
-				collision_mask = utils.projectile_collision_mask_inverted,
-				force = utils.get_targetable_forces_for(player.force.name),
+				collision_mask = commons.projectile_collision_mask_inverted,
+				force = commons.get_targetable_forces_for(player.force.name),
 				limit = 1
 			}
 		end
@@ -403,7 +403,7 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 	profile.stop_profile("deviation_profiler")
 
 	profile.start_profile("tracer_lookup_profiler") -- ~0.002ms - negligible
-	local tracer = entity_configuration.projectile_override.tracer_name or utils.match_best_tracer(registered_tracers, ammo_name, ammo_source_type_map[entity.type])
+	local tracer = entity_configuration.projectile_override.tracer_name or commons.match_best_tracer(registered_tracers, ammo_name, ammo_source_type_map[entity.type])
 	profile.stop_profile("tracer_lookup_profiler")
 
 	local end_pos = {
@@ -455,7 +455,7 @@ local function process_turret_event(event)
 
 	profile.start_profile("cache_access_profiler") -- ~0.03
 	profile.start_profile("cache_access_turret_profiler") -- <0.005ms - negligible
-	local turret_quality_cache = cached_quality[(utils.using_quality and turret.quality.name) or utils.stub_quality]
+	local turret_quality_cache = cached_quality[(commons.using_quality and turret.quality.name) or commons.stub_quality]
 	local turret_range_multiplier = turret_quality_cache.range_multiplier
 	local turret_prototype_cache = cached_turret[turret.name]
 	local turret_configuration = turret_prototype_cache.entity_configuration
@@ -467,7 +467,7 @@ local function process_turret_event(event)
 	local ammo_name = (ammo and ammo.name) or nil
 	local ammo_cache = cached_ammo[ammo_name or "unknown"]
 	local ammo_range_multiplyer = ammo_cache.source_type_turret.range_multiplier
-	local ammo_damage_multiplier = (ammo and utils.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
+	local ammo_damage_multiplier = (ammo and commons.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
 	profile.stop_profile("cache_access_ammo_profiler")
 
 
@@ -518,11 +518,11 @@ local function process_player_event(event)
 	local ammo_name = (ammo and ammo.name) or nil
 	local ammo_cache = cached_ammo[ammo_name or "unknown"]
 	local ammo_range_multiplyer = ammo_cache.source_type_turret.range_multiplier
-	local ammo_damage_multiplier = (ammo and utils.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
+	local ammo_damage_multiplier = (ammo and commons.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
 	profile.stop_profile("cache_access_ammo_profiler")
 
 	profile.start_profile("cache_access_player_profiler") -- ~0.003ms - negligible
-	local gun_quality_cache = cached_quality[(utils.using_quality and gun and gun.quality.name) or utils.stub_quality]
+	local gun_quality_cache = cached_quality[(commons.using_quality and gun and gun.quality.name) or commons.stub_quality]
 	local gun_range_multiplier = gun_quality_cache.range_multiplier
 	local gun_prototype_cache = cached_gun[(gun and gun.name) or "unknown"]
 	local gun_configuration = gun_prototype_cache.entity_configuration
@@ -592,7 +592,7 @@ local function process_vehicle_event(event)
 
 	profile.start_profile("cache_access_profiler")
 	profile.start_profile("cache_access_vehicle_profiler") -- ~0.003ms - negligible
-	local vehicle_quality_cache = cached_quality[(utils.using_quality and vehicle.quality.name) or utils.stub_quality]
+	local vehicle_quality_cache = cached_quality[(commons.using_quality and vehicle.quality.name) or commons.stub_quality]
 	local vehicle_prototype_cache = cached_vehicle[vehicle.name]
 	--local vehicle_configuration = vehicle_prototype_cache.entity_configuration
 	profile.stop_profile("cache_access_vehicle_profiler")
@@ -603,7 +603,7 @@ local function process_vehicle_event(event)
 	local ammo_name = (ammo and ammo.name) or nil
 	local ammo_cache = cached_ammo[ammo_name or "unknown"]
 	local ammo_range_multiplyer = ammo_cache.source_type_turret.range_multiplier
-	local ammo_damage_multiplier = (ammo and utils.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
+	local ammo_damage_multiplier = (ammo and commons.using_quality and cached_quality[ammo.quality.name].damage_multiplier ) or 1 -- cache exclusively to allow non vanilla damage multipliers
 	profile.stop_profile("cache_access_ammo_profiler")
 
 	profile.start_profile("cache_access_gun_profiler") -- ~0.003ms - negligible

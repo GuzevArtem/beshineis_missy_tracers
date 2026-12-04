@@ -1,5 +1,5 @@
 require("prototypes/explosions")
-local utils = require("libs/utils")
+local commons = require("libs/commons")
 
 do -- projectile configurations
 	local projectile_collision_scale = tonumber(settings.startup["beshineis_missy_tracers--collision_scale"].value) or 1
@@ -14,7 +14,7 @@ do -- projectile configurations
 		force_condition = "not-same",--"not-friend",--
 		collision_box = { { -0.45 * projectile_collision_scale, -0.3}, { 0.45 * projectile_collision_scale, 0.3} },
 		hit_collision_mask = {
-			layers = utils.projectile_collision_mask,
+			layers = commons.projectile_collision_mask,
 			not_colliding_with_itself = true
 		},
 		direction_only = (settings.startup["beshineis_missy_tracers--mode_of_operation"].value == "unified"),
@@ -24,12 +24,12 @@ do -- projectile configurations
 			filename = "__beshineis_missy_tracers__/graphics/railgun-beam-yv.png",
 			priority = "extra-high",
 			width = 16,
-			height = utils.projectile_animation_height_px,
+			height = commons.projectile_animation_height_px,
 			frame_count = 17,
 			animation_speed = 1,
 			draw_as_glow = true,
 			blend_mode = "additive",
-			shift = {0, utils.projectile_animation_shift_y}, -- offset to compensate for trail not yet present on the first frame. In tiles.
+			shift = {0, commons.projectile_animation_shift_y}, -- offset to compensate for trail not yet present on the first frame. In tiles.
 			rotate_shift = true, -- since we are compensating for animation offset, we should align it with fire direction
 			scale = 1,
 		},
