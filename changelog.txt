@@ -1,12 +1,15 @@
 ---------------------------------------------------------------------------------------------------
 Version: 1.1.0
-Date: ????
+Date: 2026-12-06
+  Compatibility:
+    - Changed exposed data to be in-line with internal mod name (beshineis_tracers -> beshineis_missy_tracers)
+
   Changes:
-    - Compatibility: changed exposed data to be in-line with internal mod name (beshineis_tracers -> beshineis_missy_tracers)
     - Added naive redrawings for plutonium, tungsten and promethium ammo
-    - Migrated on cached pipeline to reduce time per shot (was up to 0.5ms per shooting entity! Now it is below 0.07ms per event)
+    - Migrated on cached pipeline to drastically reduce runtime overhead per shot
     - Fix missaligned projectile and actual hit (projectile is still 1 tile 'above' ground, but effects are consistent now)
-    - Remove vanilla targeting
+    - Remove vanilla targeting option (entity is close enough)
+    - Fix a batch of rare crashes
 
 ---------------------------------------------------------------------------------------------------
 Version: 1.0.7

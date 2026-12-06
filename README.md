@@ -173,7 +173,7 @@ I'm not happy with the data structure, so it is subject to change and won't be d
 
 # TODO
 * Replace thumbnail with a unique one
-* Redraw/extend library of tracers. (Too dim to be distinguished)
+* Redraw/extend library of tracers. (Too dim to be distinguished, first frame having a trail may be a major factor in projectile offset missaligment)
 * Handle character/characters' guns explicitly - give them suitable defaults, so the player won't shoot from their stomach.
 
 # Wishlist
