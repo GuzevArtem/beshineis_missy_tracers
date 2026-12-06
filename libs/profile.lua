@@ -156,7 +156,7 @@ end
 local function print_statistics_(profile_name)
 	local full_profile_name = (category and (category .. profile_name)) or profile_name
 	local stat = beshineis_profile_obj.statistics[full_profile_name]
-	if stat then
+	if stat and stat.intervals > 0 then
 		local average_profiler = helpers.create_profiler(true)
 		average_profiler.add(stat.total)
 		average_profiler.divide(stat.intervals)
@@ -169,7 +169,7 @@ end
 local function print_statistics_game_(profile_name)
 	local full_profile_name = (category and (category .. profile_name)) or profile_name
 	local stat = beshineis_profile_obj.statistics[full_profile_name]
-	if stat then
+	if stat and stat.intervals > 0 then
 		local average_profiler = helpers.create_profiler(true)
 		average_profiler.add(stat.total)
 		average_profiler.divide(stat.intervals)
@@ -182,11 +182,13 @@ end
 
 local function print_all_statistics_()
 	for profile_name, stat in pairs(beshineis_profile_obj.statistics) do
-		local average_profiler = helpers.create_profiler(true)
-		average_profiler.add(stat.total)
-		average_profiler.divide(stat.intervals)
-		---@diagnostic disable-next-line: assign-type-mismatch
-		log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
+		if stat and stat.intervals > 0 then
+			local average_profiler = helpers.create_profiler(true)
+			average_profiler.add(stat.total)
+			average_profiler.divide(stat.intervals)
+			---@diagnostic disable-next-line: assign-type-mismatch
+			log({"", "[", profile_name, "] Average ", average_profiler," Invocations ", tostring(stat.intervals)," Total ", stat.total})
+		end
 	end
 end
 
