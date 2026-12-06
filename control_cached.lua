@@ -125,11 +125,15 @@ See: https://lua-api.factorio.com/stable/defines.html#defines.events
 --#region actual logic
 ---@param start_pos MapPosition
 ---@param target_pos MapPosition
----@return MapPosition
+---@return MapPosition? --return nil if pos are the same
 local function get_direction_to_target(start_pos, target_pos)
-		local dx = target_pos.x - start_pos.x -- horizontal offset to target
-		local dy = target_pos.y - start_pos.y -- vertical offset to target
-		local dist = math.sqrt(dx * dx + dy * dy)
+	if start_pos.x == target_pos.x and start_pos.y == target_pos.y then
+		return nil
+	end
+
+	local dx = target_pos.x - start_pos.x -- horizontal offset to target
+	local dy = target_pos.y - start_pos.y -- vertical offset to target
+	local dist = math.sqrt(dx * dx + dy * dy)
 
 	-- Normalized direction vector
 	return { x = dx/dist, y = dy/dist}
@@ -390,6 +394,7 @@ local function process_event_common(entity, start_pos, target_pos, range, base_d
 		Also that removes need for 'aimed to close' fix for player and vehicle
 	]]--
 	local shot_direction = get_direction_to_target(entity_position, target_pos)
+		or { math.sin(entity.orientation * 2 * math.pi), -math.cos(entity.orientation * 2 * math.pi) } -- pick entity orientation in rare case positions match exactly
 	local projectile_speed = entity_configuration.projectile_speed
 	local max_range
 
@@ -689,6 +694,10 @@ script.on_event("beshineis_missy_tracers_spawn_bullet_projectile_event_vehicle",
 on_player_dropped_item_into_entity
 on_player_gun_inventory_changed
 on_player_ammo_inventory_changed
+defines.events.on_player_fast_transferred (crtl click)
+defines.events.on_player_cursor_stack_changed - if hovered over turret GUI and dropped from there
+defines.events.on_gui_closed - related to one above
+
 
 script.on_event(defines.events.on_built_entity, add_entity_to_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
 script.on_event(defines.events.on_robot_built_entity, add_entity_to_list, {{filter="type", type = "ammo-turret"},{filter="type", type = "car"},{filter="type", type = "spider-vehicle"},{filter="type", type = "artillery-turret"},{filter="type", type = "artillery-wagon"}})
